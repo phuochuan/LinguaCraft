@@ -29,7 +29,7 @@ The platform will support:
 The first implementation will use the following defaults:
 
 - V1 remains available at `/` and continues using the existing production processes and database.
-- V2 runs at `/v2` using a separate build, application process, database, and worker processes.
+- V2 runs at `/v2` using a separate build, application process, and worker processes while sharing the production PostgreSQL database and S3 bucket with V1.
 - V1 and V2 use the same GitHub repository and codebase; V2 is not a separate project.
 - V2 development happens on `feat/saas-v2`, while the currently operating V1 remains on `main`.
 - At deployment time, each branch has its own checkout/worktree or immutable release artifact so both versions can run simultaneously.
@@ -40,6 +40,8 @@ The first implementation will use the following defaults:
 - Center-created content remains private to the owning center unless explicitly shared later.
 - Feature entitlements and role permissions are separate controls.
 - Workers communicate through PostgreSQL and private S3, not through a shared local filesystem.
+- PostgreSQL runtime roles, tenant filters, and queue namespaces prevent V1 from seeing or claiming V2 center data in the shared database.
+- Existing S3 objects remain compatible; new V2 objects use platform or center-specific prefixes in the shared bucket.
 
 ## 3. Environment Topology
 
@@ -50,20 +52,35 @@ The first implementation will use the following defaults:
 | Git branch | `main` | `feat/saas-v2` |
 | Deployment checkout/worktree | `/root/funchinese-production` | `/root/funchinese-v2` |
 | Application port | `3004` | `3005` |
-| PostgreSQL database | `funchinese_production` | `funchinese_saas_v2` |
+| PostgreSQL database | `funchinese_production` | `funchinese_production` (shared) |
 | Application process | `funchinese-production` | `funchinese-v2` |
-| S3 ownership | Existing objects | Separate bucket preferred, otherwise isolated V2 prefixes |
+| S3 bucket | Existing production bucket | Existing production bucket (shared) |
 
-V1 and V2 must not share the production database during parallel operation. The current V1 APIs do not enforce tenant boundaries and could otherwise read or mutate records created for new V2 centers.
+V1 and V2 intentionally share the production database. This reduces synchronization and cutover complexity, but it creates a mandatory compatibility boundary: the current V1 APIs do not understand tenants and must never be allowed to see records belonging to new V2 centers.
 
-Recommended V2 S3 namespaces:
+Before the first non-legacy center is created, the shared database must enforce all of the following:
+
+- all existing tenant-owned rows are assigned to a Legacy Center;
+- schema migrations are additive and remain compatible with the running V1 code;
+- destructive renames, drops, and type changes are deferred until V1 is retired;
+- V1 uses a restricted PostgreSQL runtime role whose visibility and write defaults are fixed to the Legacy Center;
+- V2 uses a separate restricted runtime role and explicit tenant-aware application queries;
+- migration credentials are separate from both runtime roles;
+- PostgreSQL row-level policies or an equivalent database-enforced boundary prevent V1 from seeing non-legacy center rows;
+- V1 writes receive the Legacy Center automatically through a database-safe default or trigger;
+- V2 writes always provide an explicit `centerId`;
+- direct SQL and Prisma queries are covered by the same isolation rules.
+
+If database-level V1 isolation is not ready, onboarding a second center is blocked. UI filtering alone is not sufficient.
+
+The existing S3 bucket is also shared. Existing legacy object keys remain readable for backward compatibility. New writes use isolated namespaces:
 
 ```text
 v2/platform/...
 v2/centers/{centerId}/...
 ```
 
-A dedicated V2 bucket is preferred when available.
+The application must authorize database ownership before generating a presigned URL. Knowing an object key must not be enough to obtain another center's media. Cleanup jobs must only delete keys inside the verified platform or center prefix they own.
 
 The two deployment directories are two checked-out branches of the same repository, not independent projects:
 
@@ -364,7 +381,8 @@ Each worker must:
 
 - run as its own PM2 process;
 - be restartable without restarting the web application;
-- connect only to the V2 database;
+- connect to the shared database using a restricted V2 worker role;
+- claim only jobs in the V2 queue namespace;
 - accept a stable worker ID and configurable concurrency;
 - claim jobs atomically;
 - support retry with bounded exponential backoff;
@@ -373,6 +391,8 @@ Each worker must:
 - include `centerId`, `jobId`, and `workerId` in structured logs;
 - expose enough database state for superadmin health reporting;
 - shut down gracefully on `SIGINT` or `SIGTERM`.
+
+V1 and V2 workers must not compete for the same queue rows. Every asynchronous job must have an explicit runtime scope such as `V1` or `V2`, or V2 must use a separate queue table. Existing jobs are backfilled as `V1`; V2 APIs enqueue only `V2` jobs; every claim, retry, recovery, cleanup, and callback query enforces the same scope. This queue isolation must be deployed before starting any V2 worker against the shared database.
 
 ### Exam worker
 
@@ -394,13 +414,13 @@ The reminder worker will become tenant-aware and check both center membership an
 | --- | --- | --- |
 | 1 | Create `feat/saas-v2` in the same repository, create its deployment worktree, configure port `3005`, base path, and nginx skeleton | `main` remains deployed and available as V1; V2 health works directly and through `/v2` |
 | 2 | URL helpers, Auth.js URL/cookies, PWA, Firebase, notification links, and Deepgram callbacks | No V2 browser or callback request is sent to a V1 route |
-| 3 | V2 database, `Center`, memberships, platform roles, Legacy Center, and backfill | Every imported tenant-owned record is attributable to the Legacy Center |
+| 3 | Additive shared-database migration, `Center`, memberships, platform roles, Legacy Center, restricted runtime roles, and backfill | Existing V1 data remains operational and every tenant-owned record is attributable to the Legacy Center |
 | 4 | Tenant context, permission helpers, active-center selection, and audit foundation | Automated tests prove Center A cannot read or mutate Center B |
 | 5 | Scope accounts, classes, schedules, assignments, submissions, and grading | Core center administration works end to end with multiple admins and teachers |
 | 6 | Platform-shared and center-private courses, vocabulary, questions, AI questions, and exams | Centers can consume shared content without modifying it and manage private content |
 | 7 | Feature catalog, center entitlements, limits, and UI/API enforcement | Disabling a feature blocks navigation, API use, and new jobs |
 | 8 | Superadmin portal | Platform administrators can manage centers, owners, features, limits, and audit history |
-| 9 | Independent V2 workers and S3-backed vocabulary jobs | Each worker can stop, restart, and scale without the app or another worker |
+| 9 | Independent V2 workers, V1/V2 queue isolation, and S3-backed vocabulary jobs in the shared bucket | Each worker claims only its runtime scope and can stop, restart, and scale without the app or another worker |
 | 10 | Isolation suite, pilot migration, backup, monitoring, and rollback runbook | V2 is ready for a limited real-center pilot |
 
 Each slice should be independently reviewable and must include schema/API/UI documentation updates where applicable.
@@ -434,6 +454,7 @@ Each slice should be independently reviewable and must include schema/API/UI doc
 ### Workers
 
 - Two workers do not claim the same job.
+- A V1 worker cannot see or claim a V2 job, and a V2 worker cannot claim a V1 job.
 - A terminated worker's leased job is recovered.
 - Retries are bounded and observable.
 - Job execution is idempotent.
@@ -442,23 +463,32 @@ Each slice should be independently reviewable and must include schema/API/UI doc
 
 ### Database and storage
 
-- V2 migrations cannot run against `funchinese_production` accidentally.
+- Every migration is rehearsed against a recent disposable clone before it is applied to the shared production database.
+- Additive migrations preserve V1 reads and writes throughout the parallel-running period.
+- V1 runtime credentials cannot read or mutate a non-legacy center row.
+- V1 writes automatically receive the Legacy Center without requiring tenant-aware V1 request code.
+- V2 runtime credentials cannot bypass required tenant ownership checks.
+- Migration credentials are not used by application or worker processes.
 - Backfill counts are reconciled before constraints become non-null.
 - New center media is stored under the expected tenant prefix.
 - Presigned URLs do not permit cross-tenant object discovery.
+- Cleanup for one center cannot delete another center's objects from the shared bucket.
 
 ## 16. Deployment Sequence
 
-1. Back up the V2 database before every migration batch.
+1. Take and verify a backup of the shared production database before every migration batch.
 2. Build V2 in `/root/funchinese-v2`.
 3. Run lint, focused tests, Prisma validation/generation, and production build.
-4. Apply migrations only to `funchinese_saas_v2`.
-5. Start or restart only the affected V2 PM2 process.
-6. Verify the direct local port before changing nginx.
-7. Validate nginx configuration.
-8. Enable `/v2` routing.
-9. Run health, authentication, tenant-isolation, upload, SSE, callback, and worker smoke tests.
-10. Save PM2 topology only after all V2 processes are confirmed healthy.
+4. Rehearse the additive migration and backfill against a recent disposable database clone.
+5. Verify V1 compatibility, Legacy Center defaults, database-role isolation, and V1/V2 queue scoping on the clone.
+6. Apply the reviewed additive migration to `funchinese_production` using migration-only credentials.
+7. Run V1 smoke tests before enabling any V2 process.
+8. Start or restart only the affected V2 PM2 process.
+9. Verify the direct local port before changing nginx.
+10. Validate nginx configuration.
+11. Enable `/v2` routing.
+12. Run health, authentication, tenant-isolation, upload, SSE, callback, and worker smoke tests.
+13. Save PM2 topology only after all V2 processes are confirmed healthy.
 
 V1 processes must not be restarted as an implicit part of a V2 deployment.
 
@@ -468,11 +498,13 @@ V2 rollback does not alter V1:
 
 1. Disable or remove the `/v2` nginx location.
 2. Stop only V2 PM2 processes.
-3. Keep the V2 database and S3 objects for investigation.
-4. Roll forward with a corrective migration instead of destructively reverting tenant data.
-5. Restore a V2 database backup only after explicit review of the affected data window.
+3. Disable V2 job enqueueing and leave V2 queue rows unclaimed.
+4. Keep V2 rows and center-prefixed S3 objects for investigation.
+5. Leave additive schema objects in place so V1-compatible tables are not destructively rolled back.
+6. Roll forward with a corrective migration instead of removing tenant columns or shared data.
+7. Restore the shared database backup only after explicit review because doing so also rolls back V1 activity in the same data window.
 
-Because V1 and V2 use separate databases and process names, a V2 rollback leaves the current production service online.
+Separate process names and nginx routing allow the V2 application to be disabled without stopping V1. Because the database and S3 bucket are shared, database restore or object deletion is not part of a normal V2 rollback.
 
 ## 18. Pilot And Cutover
 
@@ -488,4 +520,4 @@ Pilot exit criteria:
 - operational dashboards identify center, job, process, and failure state;
 - no unexpected V1 traffic from V2 clients.
 
-The eventual V1-to-V2 user-data cutover requires a separate migration and synchronization plan. It is intentionally outside the initial parallel V2 deployment.
+Because V1 and V2 share the same database, the eventual cutover does not require a bulk user-data copy. It still requires a separate cutover plan for retiring V1 runtime roles, V1 queue namespaces, legacy compatibility defaults, root-path routing, and temporary schema compatibility code.
