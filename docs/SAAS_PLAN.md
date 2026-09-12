@@ -22,14 +22,14 @@ The platform will support:
 - centrally managed feature entitlements and limits for each center;
 - strict isolation of center-owned data;
 - platform-shared and center-private learning content;
-- independently deployable and scalable background workers.
+- background workers that are independently deployable from the web applications and shared safely by V1 and V2.
 
 ## 2. Agreed Initial Decisions
 
 The first implementation will use the following defaults:
 
 - V1 remains available at `/` and continues using the existing production processes and database.
-- V2 runs at `/v2` using a separate build, application process, and worker processes while sharing the production PostgreSQL database and S3 bucket with V1.
+- V2 runs at `/v2` using a separate build and application process while sharing the production PostgreSQL database, S3 bucket, job queues, and compatible worker pool with V1.
 - V1 and V2 use the same GitHub repository and codebase; V2 is not a separate project.
 - V2 development happens on `feat/saas-v2`, while the currently operating V1 remains on `main`.
 - At deployment time, each branch has its own checkout/worktree or immutable release artifact so both versions can run simultaneously.
@@ -40,7 +40,10 @@ The first implementation will use the following defaults:
 - Center-created content remains private to the owning center unless explicitly shared later.
 - Feature entitlements and role permissions are separate controls.
 - Workers communicate through PostgreSQL and private S3, not through a shared local filesystem.
-- PostgreSQL runtime roles, tenant filters, and queue namespaces prevent V1 from seeing or claiming V2 center data in the shared database.
+- The current vocabulary, exam, and study-reminder workers are upgraded in place to process both legacy and tenant-aware jobs; permanent V2-specific worker duplicates are not required.
+- Every new job includes `centerId`, `payloadVersion`, and enough application-origin information to produce the correct V1 or V2 callback and notification paths.
+- Existing jobs are backfilled to the Legacy Center and remain compatible with the shared workers.
+- PostgreSQL runtime roles, database policies, and tenant-aware worker claims prevent cross-center data access in the shared database.
 - Existing S3 objects remain compatible; new V2 objects use platform or center-specific prefixes in the shared bucket.
 
 ## 3. Environment Topology
@@ -55,6 +58,7 @@ The first implementation will use the following defaults:
 | PostgreSQL database | `funchinese_production` | `funchinese_production` (shared) |
 | Application process | `funchinese-production` | `funchinese-v2` |
 | S3 bucket | Existing production bucket | Existing production bucket (shared) |
+| Background workers | Existing shared worker pool | Existing shared worker pool |
 
 V1 and V2 intentionally share the production database. This reduces synchronization and cutover complexity, but it creates a mandatory compatibility boundary: the current V1 APIs do not understand tenants and must never be allowed to see records belonging to new V2 centers.
 
@@ -93,6 +97,8 @@ GitHub: phanphuochuan/funchinese
 ```
 
 A Git branch cannot run by itself, and one mutable working tree cannot have two branches checked out at the same time. The separate V2 worktree or release artifact is therefore a runtime-isolation requirement. It prevents a V2 checkout, build, dependency install, or worker restart from changing the files used by V1.
+
+The separate application worktrees do not imply duplicate workers. Shared workers should run from a dedicated compatible release artifact or an explicitly selected checkout and retain stable PM2 process names. Their deployment lifecycle is independent from both web processes.
 
 ## 4. Git And Release Workflow
 
@@ -366,23 +372,32 @@ Initial capabilities:
 
 Center administrators will remain under `/v2/admin` and must never inherit platform superadmin access.
 
-## 13. Independent Worker Architecture
+## 13. Shared Worker Architecture
 
-V2 process topology:
+V1 and V2 enqueue jobs into the same PostgreSQL-backed job system and use one shared pool for each worker type:
 
 ```text
-funchinese-v2
-funchinese-v2-vocabulary-worker
-funchinese-v2-exam-worker
-funchinese-v2-reminder-worker
+V1 web (/ on port 3004) ─┐
+                         ├── PostgreSQL job queues ── shared worker pool ── shared S3
+V2 web (/v2 on port 3005)┘
 ```
 
-Each worker must:
+Initial stable process topology:
+
+```text
+funchinese-production-worker
+funchinese-exam-worker
+funchinese-study-reminder-worker
+```
+
+Workers are shared between application versions but remain operationally independent: each worker type can be deployed, restarted, stopped, or scaled without restarting either web application or another worker type. Permanent `funchinese-v2-*worker` duplicates are not part of the initial architecture.
+
+Each shared worker must:
 
 - run as its own PM2 process;
 - be restartable without restarting the web application;
-- connect to the shared database using a restricted V2 worker role;
-- claim only jobs in the V2 queue namespace;
+- connect to the shared database using a restricted worker role that can access queued work but cannot bypass tenant ownership rules;
+- claim both legacy and tenant-aware jobs using a backward-compatible handler;
 - accept a stable worker ID and configurable concurrency;
 - claim jobs atomically;
 - support retry with bounded exponential backoff;
@@ -392,23 +407,86 @@ Each worker must:
 - expose enough database state for superadmin health reporting;
 - shut down gracefully on `SIGINT` or `SIGTERM`.
 
-V1 and V2 workers must not compete for the same queue rows. Every asynchronous job must have an explicit runtime scope such as `V1` or `V2`, or V2 must use a separate queue table. Existing jobs are backfilled as `V1`; V2 APIs enqueue only `V2` jobs; every claim, retry, recovery, cleanup, and callback query enforces the same scope. This queue isolation must be deployed before starting any V2 worker against the shared database.
+Every asynchronous job should carry this compatibility envelope:
+
+```text
+centerId       Legacy Center for V1 jobs; explicit center for V2 jobs
+payloadVersion Handler contract version; existing jobs default to version 1
+originApp      V1 or V2, used only where callbacks, redirects, or links differ
+```
+
+`originApp` is not a tenant-security boundary. Tenant authorization always derives from `centerId`, resource ownership, membership, and feature entitlement. Queue claims continue using atomic row locking; separate permanent V1/V2 queue namespaces are unnecessary when handlers are backward compatible. A temporary rollout or canary scope may be used during migration, then removed after compatibility is verified.
+
+The upgrade order is mandatory:
+
+1. Add nullable compatibility fields and backfill current jobs to the Legacy Center.
+2. Deploy shared workers that understand both version 1 and tenant-aware payloads.
+3. Verify legacy V1 jobs through every worker type.
+4. Enable V2 job enqueueing only after the compatible workers are healthy.
+5. Make tenant fields required only after backfill and compatibility checks succeed.
+
+Feature entitlement is checked when a V2 job is enqueued and rechecked immediately before execution. The behavior for a queued job whose feature is later disabled must be defined per feature and recorded in the job audit trail.
 
 ### Exam worker
 
-The existing exam worker already has a useful foundation: PostgreSQL job rows, `FOR UPDATE SKIP LOCKED`, leases, heartbeats, retry, and stale-job recovery. V2 will add tenant ownership, entitlement checks, metrics, and V2 callback paths.
+The existing exam worker already has a useful foundation: PostgreSQL job rows, `FOR UPDATE SKIP LOCKED`, leases, heartbeats, retry, and stale-job recovery. The shared version will add tenant ownership, payload-version compatibility, entitlement checks, metrics, and origin-aware callback paths without duplicating the processing pipeline.
 
 ### Vocabulary import worker
 
 The existing vocabulary import workflow stores input PDFs and result JSON in `process.cwd()/data/vocabulary-import-jobs`. This couples the app and worker to the same filesystem.
 
-V2 will move vocabulary job input and output to private S3 object keys. The database stores object keys and job state. This allows the worker to run in another process, container, or host without a shared filesystem.
+The shared workflow will move vocabulary job input and output to private S3 object keys. The database stores object keys and job state. Legacy filesystem jobs remain readable during a bounded compatibility period. This allows the worker to run in another process, container, or host without sharing a web checkout filesystem.
 
 ### Study reminder worker
 
-The reminder worker will become tenant-aware and check both center membership and the relevant feature entitlement. Notification links and Firebase targets must use `/v2` paths. Its atomic claim behavior must remain safe when multiple reminder-worker instances are running.
+The reminder worker will become tenant-aware and check both center membership and the relevant feature entitlement. Notification links and Firebase targets are derived from `originApp`, so V1 links remain rooted at `/` and V2 links remain under `/v2`. Its atomic claim behavior must remain safe when multiple reminder-worker instances are running.
 
-## 14. Implementation Slices
+## 14. Reuse Strategy
+
+SaaS V2 is an additive tenant-aware evolution of the existing product, not a rewrite. The implementation should retain tested business behavior and introduce tenant context at authorization, persistence, storage, and background-job boundaries.
+
+### Reuse with little or no change
+
+- flashcard scheduling and review-state calculations;
+- personalized quiz selection and answer normalization;
+- course access and lesson-lock calculations;
+- class leaderboard sorting, ranking, and privacy helpers;
+- date-only helpers and other pure utilities;
+- exam contracts, parsing, answer validation, scoring, and transformation logic;
+- vocabulary PDF parsing, validation, refinement, and error types;
+- static AI-knowledge retrieval and generated documentation index;
+- shared UI primitives and focused regression tests for pure domain behavior.
+
+### Reuse behind tenant-aware adapters
+
+- Auth.js credential verification, password hashing, session creation, and login-session tracking;
+- Prisma client lifecycle and the existing business schema;
+- class, schedule, assignment, submission, grading, course, vocabulary, question, exam, notification, feedback, and account workflows;
+- S3 upload/download, presigned URL, media resolution, TTS, and content-addressed caching;
+- XP thresholds and reward calculations;
+- AI provider calls and static document retrieval;
+- Firebase client/admin integration;
+- nginx TLS, proxy, timeout, upload, webhook, and SSE patterns;
+- existing exam, vocabulary-import, and reminder worker processing pipelines.
+
+These components retain their core implementation but receive explicit `centerId`, membership, permission, feature, storage-prefix, and application-base-path context where applicable.
+
+### Replace or refactor before multi-center access
+
+- global `student`/`teacher` role checks as the center authorization boundary;
+- repeated `requireTeacher` route checks in place of centralized platform and center permissions;
+- Prisma and raw SQL queries that read or mutate tenant-owned data without center scope;
+- `Class.teacherId` as the only class-staff authorization relationship;
+- global singleton settings for center-owned settings and themes;
+- static admin navigation that ignores permissions and feature entitlements;
+- hard-coded root paths such as `/api`, `/admin`, callback, PWA, and notification URLs;
+- generic S3 signing or deletion without verified database ownership and allowed key prefix;
+- vocabulary-import files that require a shared local filesystem;
+- global account, session, feedback, notification, progress, and reporting aggregates where center ownership is required.
+
+Existing Prisma migrations remain immutable history. SaaS support is introduced through additive migrations, backfills, compatibility defaults, and later cleanup migrations after V1 retirement.
+
+## 15. Implementation Slices
 
 | Slice | Scope | Acceptance criteria |
 | --- | --- | --- |
@@ -420,12 +498,12 @@ The reminder worker will become tenant-aware and check both center membership an
 | 6 | Platform-shared and center-private courses, vocabulary, questions, AI questions, and exams | Centers can consume shared content without modifying it and manage private content |
 | 7 | Feature catalog, center entitlements, limits, and UI/API enforcement | Disabling a feature blocks navigation, API use, and new jobs |
 | 8 | Superadmin portal | Platform administrators can manage centers, owners, features, limits, and audit history |
-| 9 | Independent V2 workers, V1/V2 queue isolation, and S3-backed vocabulary jobs in the shared bucket | Each worker claims only its runtime scope and can stop, restart, and scale without the app or another worker |
+| 9 | Upgrade the shared workers for tenant-aware versioned jobs and move vocabulary job files to the shared private S3 bucket | One compatible worker pool processes V1 and V2 jobs safely and each worker type can stop, restart, and scale without either web app or another worker type |
 | 10 | Isolation suite, pilot migration, backup, monitoring, and rollback runbook | V2 is ready for a limited real-center pilot |
 
 Each slice should be independently reviewable and must include schema/API/UI documentation updates where applicable.
 
-## 15. Verification Requirements
+## 16. Verification Requirements
 
 ### Tenant isolation
 
@@ -454,7 +532,10 @@ Each slice should be independently reviewable and must include schema/API/UI doc
 ### Workers
 
 - Two workers do not claim the same job.
-- A V1 worker cannot see or claim a V2 job, and a V2 worker cannot claim a V1 job.
+- Shared workers successfully process both existing V1 jobs and tenant-aware V2 jobs.
+- Version 1 payloads remain supported while V1 is online.
+- A job can access only resources owned by its `centerId` or explicitly platform-shared resources.
+- Links, callbacks, and notifications resolve to the correct V1 or V2 application path.
 - A terminated worker's leased job is recovered.
 - Retries are bounded and observable.
 - Job execution is idempotent.
@@ -474,39 +555,40 @@ Each slice should be independently reviewable and must include schema/API/UI doc
 - Presigned URLs do not permit cross-tenant object discovery.
 - Cleanup for one center cannot delete another center's objects from the shared bucket.
 
-## 16. Deployment Sequence
+## 17. Deployment Sequence
 
 1. Take and verify a backup of the shared production database before every migration batch.
 2. Build V2 in `/root/funchinese-v2`.
 3. Run lint, focused tests, Prisma validation/generation, and production build.
 4. Rehearse the additive migration and backfill against a recent disposable database clone.
-5. Verify V1 compatibility, Legacy Center defaults, database-role isolation, and V1/V2 queue scoping on the clone.
+5. Verify V1 compatibility, Legacy Center defaults, database-role isolation, and versioned shared-worker job handling on the clone.
 6. Apply the reviewed additive migration to `funchinese_production` using migration-only credentials.
 7. Run V1 smoke tests before enabling any V2 process.
-8. Start or restart only the affected V2 PM2 process.
-9. Verify the direct local port before changing nginx.
-10. Validate nginx configuration.
-11. Enable `/v2` routing.
-12. Run health, authentication, tenant-isolation, upload, SSE, callback, and worker smoke tests.
-13. Save PM2 topology only after all V2 processes are confirmed healthy.
+8. If worker compatibility changed, deploy and smoke-test only the affected shared worker process before V2 can enqueue its job type.
+9. Start or restart only the V2 web PM2 process.
+10. Verify the direct local port before changing nginx.
+11. Validate nginx configuration.
+12. Enable `/v2` routing.
+13. Run health, authentication, tenant-isolation, upload, SSE, callback, and shared-worker smoke tests.
+14. Save PM2 topology only after the V2 app and shared workers are confirmed healthy.
 
-V1 processes must not be restarted as an implicit part of a V2 deployment.
+The V1 web process must not be restarted as an implicit part of a V2 deployment. Because workers are shared, a worker change is deployed separately and only after backward-compatibility tests prove that current V1 jobs remain operational.
 
-## 17. Rollback Strategy
+## 18. Rollback Strategy
 
 V2 rollback does not alter V1:
 
 1. Disable or remove the `/v2` nginx location.
-2. Stop only V2 PM2 processes.
-3. Disable V2 job enqueueing and leave V2 queue rows unclaimed.
+2. Stop only the V2 web PM2 process; do not stop shared workers that are still serving V1.
+3. Disable V2 job enqueueing and allow already-claimed jobs to complete or cancel them through an explicit tenant-aware policy.
 4. Keep V2 rows and center-prefixed S3 objects for investigation.
 5. Leave additive schema objects in place so V1-compatible tables are not destructively rolled back.
 6. Roll forward with a corrective migration instead of removing tenant columns or shared data.
 7. Restore the shared database backup only after explicit review because doing so also rolls back V1 activity in the same data window.
 
-Separate process names and nginx routing allow the V2 application to be disabled without stopping V1. Because the database and S3 bucket are shared, database restore or object deletion is not part of a normal V2 rollback.
+Separate web process names and nginx routing allow the V2 application to be disabled without stopping V1 or the shared worker pool. A shared worker rollback must use a release that still understands every payload version already present in the queue. Because the database and S3 bucket are shared, database restore or object deletion is not part of a normal V2 rollback.
 
-## 18. Pilot And Cutover
+## 19. Pilot And Cutover
 
 The first pilot should use one controlled center and a small number of accounts. New centers should not be exposed to V1.
 
@@ -520,4 +602,4 @@ Pilot exit criteria:
 - operational dashboards identify center, job, process, and failure state;
 - no unexpected V1 traffic from V2 clients.
 
-Because V1 and V2 share the same database, the eventual cutover does not require a bulk user-data copy. It still requires a separate cutover plan for retiring V1 runtime roles, V1 queue namespaces, legacy compatibility defaults, root-path routing, and temporary schema compatibility code.
+Because V1 and V2 share the same database, S3 bucket, and compatible worker pool, the eventual cutover does not require a bulk user-data copy or a worker-job migration. It still requires a separate cutover plan for retiring V1 runtime roles, version 1 job payload support, legacy compatibility defaults, root-path routing, and temporary schema compatibility code.
