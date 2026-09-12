@@ -1,0 +1,3 @@
+ALTER TABLE "vocabulary"
+ADD COLUMN "imageUrls" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
+

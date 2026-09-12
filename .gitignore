@@ -1,0 +1,72 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.venv/
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+/.gitdata/
+/.idea/
+/.claude/settings.local.json
+/__pycache__/
+*.pyc
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+/src/generated/prisma
+
+# HSK PDF extraction working files
+/data/hsk-courses/generated/
+/data/hsk-courses/ocr/
+/data/hsk-courses/tmp/
+/data/hsk-vocabulary/backups/
+/data/hsk-vocabulary/generated/
+/data/hsk-vocabulary/ocr/
+/data/hsk-vocabulary/tmp/
+/data/vocabulary-import-jobs/
+
+# Runtime and legacy user-generated media
+/uploads/
+/public/uploads/
+/public/audio/
+
+# Local source/reference and scratch artifacts
+/hsk1/
+/src.rar
+/output.mp3
+/*.pdf
+/*.xlsx

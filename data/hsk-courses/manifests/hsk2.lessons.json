@@ -1,0 +1,17 @@
+{
+  "course": {
+    "title": "HSK 2 - Giáo trình chuẩn",
+    "description": "Khóa học HSK 2 được seed từ giáo trình chuẩn.",
+    "hskLevel": "HSK2",
+    "sourceBook": "4. HSK 2 Sách giáo khoa.pdf"
+  },
+  "lessons": [
+    {
+      "lessonNumber": 1,
+      "title": "Bài 1: Tôi thức dậy lúc sáu giờ mỗi ngày",
+      "titleChinese": "我每天六点起床",
+      "pages": "23-30",
+      "confidence": 0.78
+    }
+  ]
+}

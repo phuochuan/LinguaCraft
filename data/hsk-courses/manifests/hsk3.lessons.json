@@ -1,0 +1,17 @@
+{
+  "course": {
+    "title": "HSK 3 - Giáo trình chuẩn",
+    "description": "Khóa học HSK 3 được seed từ giáo trình chuẩn.",
+    "hskLevel": "HSK3",
+    "sourceBook": "7. HSK 3 Sách giáo khoa.pdf"
+  },
+  "lessons": [
+    {
+      "lessonNumber": 1,
+      "title": "Bài 1: Khi nào anh ấy quay lại?",
+      "titleChinese": "他什么时候回来",
+      "pages": "27-35",
+      "confidence": 0.78
+    }
+  ]
+}

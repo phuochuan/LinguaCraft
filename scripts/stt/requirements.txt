@@ -1,0 +1,4 @@
+# Ubuntu 20.04 production currently uses Python 3.8.
+faster-whisper==1.0.3
+tokenizers==0.20.3
+opencc-python-reimplemented==0.1.7

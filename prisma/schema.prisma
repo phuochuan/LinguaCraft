@@ -1,0 +1,1239 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum Role {
+  student
+  teacher
+}
+
+enum HskLevel {
+  HSK1
+  HSK2
+  HSK3
+  HSK4
+  HSK5
+  HSK6
+}
+
+enum LearningItemType {
+  WORD
+  PHRASE
+  SENTENCE
+  GRAMMAR
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE // Trắc nghiệm 4 đáp án
+  FILL_BLANK // Điền chỗ trống
+  MATCHING // Ghép cặp
+  WORD_ORDER // Sắp xếp từ
+  FREE_WRITE // Tự luận
+  TRANSLATION // Dịch câu,
+  SPEAKING
+  LISTENING
+}
+
+enum ExamRevisionStatus {
+  UPLOADING
+  QUEUED
+  PROCESSING
+  READY_FOR_REVIEW
+  VERIFIED
+  GENERATING_AUDIO
+  READY_TO_PREVIEW
+  PUBLISHED
+  FAILED
+  SUPERSEDED
+}
+
+enum ExamSectionType {
+  LISTENING
+  READING
+  WRITING
+}
+
+enum ExamQuestionType {
+  SINGLE_CHOICE
+  TRUE_FALSE
+  IMAGE_CHOICE
+  FILL_BLANK_CHOICE
+  FILL_BLANK_TEXT
+  MATCHING
+  SENTENCE_ORDERING
+}
+
+enum ExamReviewStatus {
+  UNREVIEWED
+  NEEDS_REVIEW
+  VERIFIED
+}
+
+enum ExamAssetKind {
+  SOURCE_PDF
+  SOURCE_AUDIO
+  EXTRACTED_IMAGE
+  PDF_STRUCTURE
+  STT_NORMALIZED
+  AI_MAPPING
+}
+
+enum ExamAssetStatus {
+  UPLOADING
+  READY
+  FAILED
+  SUPERSEDED
+}
+
+enum ExamGeneratedAudioKind {
+  QUESTION
+  GROUP
+  PART
+}
+
+enum ExamGeneratedAudioStatus {
+  PENDING
+  GENERATING
+  READY
+  FAILED
+  STALE
+}
+
+enum ExamJobType {
+  IMPORT_EXAM
+  GENERATE_EXAM_AUDIO
+  REGENERATE_QUESTION_AUDIO
+  REGENERATE_GROUP_AUDIO
+  REGENERATE_PART_AUDIO
+}
+
+enum ExamJobStatus {
+  QUEUED
+  RUNNING
+  WAITING_EXTERNAL
+  SUCCEEDED
+  PARTIAL_FAILURE
+  FAILED
+  CANCELLED
+}
+
+enum ExamAttemptMode {
+  LEARNING
+  EXAM
+}
+
+enum ExamAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  EXPIRED
+  ABANDONED
+}
+
+// ─── Users ────────────────────────────────────────────────────────────────────
+
+model User {
+  id                 String  @id @default(cuid())
+  name               String
+  email              String  @unique
+  passwordHash       String?
+  enabled            Boolean @default(true)
+  passwordMustChange Boolean @default(false)
+  image              String?
+  role               Role    @default(student)
+
+  xp            Int       @default(0)
+  level         String    @default("Học sinh mới") // Đồng / Bạc / Vàng...
+  streakDays    Int       @default(0)
+  maxStreak     Int       @default(0)
+  lastStudyDate DateTime?
+
+  leaderboardNickname String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  classMembers          ClassMember[]
+  profile               UserProfile?
+  lessonProgress        LessonProgress[]
+  userVocabulary        UserVocabulary[]
+  submissions           Submission[]
+  quizSessions          QuizSession[]
+  userBadges            UserBadge[]
+  dailyActivity         DailyActivity[]
+  gradedBy              Grade[]               @relation("GradedBy")
+  notifications         Notification[]
+  pushSubscriptions     PushSubscription[]
+  dailyStudyReminder    DailyStudyReminder?
+  assignmentAssignees   AssignmentAssignee[]
+  vocabularyImportJobs  VocabularyImportJob[]
+  studentFeedback       StudentFeedback[]
+  loginSessions         UserLoginSession[]
+  sessionActivities     UserSessionActivity[]
+  createdExams          Exam[]                @relation("ExamCreatedBy")
+  verifiedExamQuestions ExamQuestion[]        @relation("ExamQuestionVerifiedBy")
+  verifiedExamAudioCues ExamAudioCue[]        @relation("ExamAudioCueVerifiedBy")
+  examAttempts          ExamAttempt[]
+
+  @@map("users")
+}
+
+model UserLoginSession {
+  id                String    @id @default(cuid())
+  userId            String
+  loginAt           DateTime  @default(now())
+  lastSeenAt        DateTime  @default(now())
+  lastHeartbeatAt   DateTime?
+  lastInteractionAt DateTime?
+  currentPath       String?
+  currentArea       String?
+  expiresAt         DateTime
+  logoutAt          DateTime?
+  revokedAt         DateTime?
+  revokeReason      String?
+  ipAddress         String?
+  userAgent         String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activities UserSessionActivity[]
+
+  @@index([userId, loginAt])
+  @@index([lastSeenAt])
+  @@index([lastHeartbeatAt])
+  @@index([userId, lastHeartbeatAt])
+  @@index([expiresAt])
+  @@index([logoutAt, revokedAt, expiresAt])
+  @@map("user_login_sessions")
+}
+
+model UserSessionActivity {
+  id               String   @id @default(cuid())
+  sessionId        String
+  userId           String
+  path             String
+  area             String
+  startedAt        DateTime @default(now())
+  lastSeenAt       DateTime @default(now())
+  heartbeatCount   Int      @default(1)
+  interactionCount Int      @default(0)
+
+  session UserLoginSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, startedAt])
+  @@index([userId, startedAt])
+  @@map("user_session_activities")
+}
+
+model StudentFeedback {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  subject   String?
+  content   String
+  status    String   @default("NEW")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("student_feedback")
+}
+
+// ─── Classes ──────────────────────────────────────────────────────────────────
+
+model Class {
+  id           String    @id @default(cuid())
+  name         String // "Lớp A2 Tối"
+  description  String?
+  joinCode     String    @unique // Mã 6 ký tự: "HSK2A"
+  teacherId    String
+  scheduleNote String? // "T2, T4 19:30"
+  isActive     Boolean   @default(true)
+  closedAt     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members     ClassMember[]
+  assignments Assignment[]
+
+  schedules            ClassSchedule[]
+  sessions             ClassSession[]
+  classLessons         ClassLesson[]
+  supplementaryCourses ClassSupplementaryCourse[]
+  courseId             String?
+  course               Course?                    @relation(fields: [courseId], references: [id])
+
+  @@index([isActive])
+  @@map("classes")
+}
+
+model ClassMember {
+  id        String   @id @default(cuid())
+  classId   String
+  userId    String
+  joinedAt  DateTime @default(now())
+  xpAtJoin  Int      @default(0)
+  xpAtClose Int?
+  classXp   Int      @default(0)
+
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, userId])
+  @@map("class_members")
+}
+
+// Theo dõi bài học đã dạy xong của từng lớp
+model ClassLesson {
+  id          String    @id @default(cuid())
+  classId     String
+  lessonId    String
+  completedAt DateTime?
+  note        String? // Ghi chú của giáo viên
+
+  class  Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, lessonId])
+  @@map("class_lessons")
+}
+
+// Các khoá học được giáo viên thêm vào phần kiến thức bổ sung của lớp
+model ClassSupplementaryCourse {
+  id        String   @id @default(cuid())
+  classId   String
+  courseId  String
+  createdAt DateTime @default(now())
+
+  class  Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, courseId])
+  @@index([courseId])
+  @@map("class_supplementary_courses")
+}
+
+// ─── Courses & Lessons ────────────────────────────────────────────────────────
+
+model Course {
+  id          String   @id @default(cuid())
+  title       String // "HSK 2 - Giao tiếp cơ bản"
+  description String?
+  hskLevel    HskLevel
+  thumbnail   String?
+  isPublished Boolean  @default(false)
+  sortOrder   Int      @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  chapters             Chapter[]
+  classes              Class[]
+  supplementaryClasses ClassSupplementaryCourse[]
+
+  @@map("courses")
+}
+
+model Chapter {
+  id        String @id @default(cuid())
+  courseId  String
+  title     String
+  sortOrder Int    @default(0)
+
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@map("chapters")
+}
+
+model Lesson {
+  id           String  @id @default(cuid())
+  chapterId    String
+  title        String // "Bài 12: Gia đình & Họ hàng"
+  titleChinese String? // "我的家庭"
+  pinyin       String? // "Wǒ de jiātíng"
+  content      Json? // Block editor content
+  durationMins Int     @default(15)
+  sortOrder    Int     @default(0)
+  isPublished  Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  chapter              Chapter               @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  vocabularies         LessonVocabulary[]
+  progress             LessonProgress[]
+  classLessons         ClassLesson[]
+  thumbnail            String?
+  vocabularyImportJobs VocabularyImportJob[]
+
+  @@map("lessons")
+}
+
+enum VocabularyImportJobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model VocabularyImportJob {
+  id               String                    @id
+  lessonId         String
+  teacherId        String
+  originalFilename String
+  filePath         String
+  resultPath       String?
+  status           VocabularyImportJobStatus @default(QUEUED)
+  stage            String                    @default("queued")
+  progress         Int                       @default(0)
+  error            String?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  expiresAt        DateTime
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+
+  lesson  Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  teacher User   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([teacherId, createdAt])
+  @@index([expiresAt])
+  @@map("vocabulary_import_jobs")
+}
+
+// ─── Vocabulary ───────────────────────────────────────────────────────────────
+
+model Vocabulary {
+  id              String           @id @default(cuid())
+  hanzi           String // 学习
+  pinyin          String // xué xí
+  hanViet         String // Học tập
+  meaningVi       String // Học tập / Học hành
+  exampleSentence String? // 我每天学习汉语。
+  examplePinyin   String?
+  exampleVi       String?
+  audioUrl        String?
+  imageUrls       String[]         @default([])
+  hskLevel        HskLevel
+  contentType     LearningItemType @default(WORD)
+  wordType        String? // 动词 / 名词 / 形容词
+
+  createdAt DateTime @default(now())
+
+  lessons     LessonVocabulary[]
+  userVocab   UserVocabulary[]
+  questions   QuestionVocab[]
+  aiQuestions AiQuestion[]
+
+  @@index([hskLevel, contentType])
+  @@map("vocabulary")
+}
+
+model LessonVocabulary {
+  lessonId     String
+  vocabularyId String
+  sortOrder    Int    @default(0)
+
+  lesson     Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  vocabulary Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+
+  @@id([lessonId, vocabularyId])
+  @@map("lesson_vocabulary")
+}
+
+// Từ vựng user đã học (spaced repetition)
+model UserVocabulary {
+  id           String   @id @default(cuid())
+  userId       String
+  vocabularyId String
+  timesCorrect Int      @default(0)
+  timesWrong   Int      @default(0)
+  easeFactor   Float    @default(2.5) // SM-2 algorithm
+  interval     Int      @default(1) // ngày
+  nextReviewAt DateTime @default(now())
+  lastSeenAt   DateTime @default(now())
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabulary Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, vocabularyId])
+  @@map("user_vocabulary")
+}
+
+// ─── Lesson Progress ──────────────────────────────────────────────────────────
+
+model LessonProgress {
+  id           String    @id @default(cuid())
+  userId       String
+  lessonId     String
+  completed    Boolean   @default(false)
+  completedAt  DateTime?
+  lastViewedAt DateTime  @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@map("lesson_progress")
+}
+
+// ─── Assignments ──────────────────────────────────────────────────────────────
+
+model Assignment {
+  id          String   @id @default(cuid())
+  classId     String
+  title       String
+  description String?
+  deadline    DateTime
+  allowReview Boolean  @default(true)
+  maxAttempts Int      @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  class       Class                @relation(fields: [classId], references: [id], onDelete: Cascade)
+  questions   AssignmentQuestion[]
+  submissions Submission[]
+
+  imageUrls  String[]             @default([])
+  allowLate  Boolean              @default(true)
+  xpReward   Int                  @default(5)
+  assignType AssignType           @default(CLASS)
+  assignees  AssignmentAssignee[]
+
+  @@map("assignments")
+}
+
+model AssignmentAssignee {
+  id           String     @id @default(cuid())
+  assignmentId String
+  userId       String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, userId])
+  @@map("assignment_assignees")
+}
+
+model Question {
+  id            String       @id @default(cuid())
+  type          QuestionType
+  content       String // Nội dung câu hỏi
+  options       Json? // ["A", "B", "C", "D"]
+  correctAnswer String // Đáp án đúng
+  explanation   String? // Giải thích
+  points        Int          @default(1)
+  hskLevel      HskLevel?
+  tags          String[] // ["ngữ pháp", "từ vựng"]
+  audioUrl      String?
+
+  createdAt DateTime @default(now())
+
+  assignments AssignmentQuestion[]
+  vocabulary  QuestionVocab[]
+
+  @@map("questions")
+}
+
+model QuestionVocab {
+  questionId   String
+  vocabularyId String
+
+  question   Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  vocabulary Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, vocabularyId])
+  @@map("question_vocab")
+}
+
+model AssignmentQuestion {
+  assignmentId String
+  questionId   String
+  sortOrder    Int    @default(0)
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  question   Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@id([assignmentId, questionId])
+  @@map("assignment_questions")
+}
+
+// ─── Submissions & Grading ────────────────────────────────────────────────────
+
+model Submission {
+  id           String           @id @default(cuid())
+  assignmentId String
+  userId       String
+  status       SubmissionStatus @default(DRAFT)
+  answers      Json // { questionId: answer }
+  autoScore    Float? // Điểm tự động (trắc nghiệm)
+  finalScore   Float? // Điểm cuối sau khi GV chấm
+  submittedAt  DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  xpAwardedAt  DateTime?
+
+  assignment  Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grade       Grade?
+  textContent String?
+  mediaUrls   String[]   @default([])
+  attempt     Int        @default(1)
+
+  @@unique([assignmentId, userId])
+  @@map("submissions")
+}
+
+model Grade {
+  id             String   @id @default(cuid())
+  submissionId   String   @unique
+  teacherId      String
+  scores         Json // { questionId: { score, comment, tags } }
+  totalScore     Float
+  overallComment String?
+  sentAt         DateTime @default(now())
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  teacher    User       @relation("GradedBy", fields: [teacherId], references: [id])
+
+  passed   Boolean
+  score    Float?
+  comment  String?
+  reassign Boolean  @default(false)
+  gradedAt DateTime @default(now())
+
+  @@map("grades")
+}
+
+// ─── Quiz Sessions ────────────────────────────────────────────────────────────
+
+model QuizSession {
+  id          String   @id @default(cuid())
+  userId      String
+  mode        String // "flashcard" | "quiz" | "listening" | "writing"
+  source      String // "lesson:lessonId" | "hsk:HSK2" | "weak"
+  totalQ      Int
+  correctQ    Int      @default(0)
+  xpEarned    Int      @default(0)
+  durationSec Int      @default(0)
+  results     Json // [{ vocabId, correct, timeMs }]
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("quiz_sessions")
+}
+
+// ─── Gamification ─────────────────────────────────────────────────────────────
+
+model Badge {
+  id          String @id @default(cuid())
+  name        String
+  description String
+  iconUrl     String
+  condition   Json // { type: "streak", value: 7 }
+
+  userBadges UserBadge[]
+
+  @@map("badges")
+}
+
+model UserBadge {
+  id       String   @id @default(cuid())
+  userId   String
+  badgeId  String
+  earnedAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeId])
+  @@map("user_badges")
+}
+
+// Hoạt động mỗi ngày — dùng cho heatmap & streak
+model DailyActivity {
+  id             String   @id @default(cuid())
+  userId         String
+  date           DateTime @db.Date // Chỉ lưu ngày, không giờ
+  xpEarned       Int      @default(0)
+  wordsLearned   Int      @default(0)
+  minutesStudied Int      @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@map("daily_activity")
+}
+
+// ─── Notifications ────────────────────────────────────────────────────────────
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String // "new_assignment" | "graded" | "badge" | "streak_reminder"
+  title     String
+  body      String
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+model DailyStudyReminder {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  enabled    Boolean  @default(true)
+  time       String   @default("19:00")
+  timezone   String   @default("Asia/Ho_Chi_Minh")
+  lastSentOn String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([enabled])
+  @@map("daily_study_reminders")
+}
+
+// Thêm vào prisma/schema.prisma — sau model Class hiện tại
+
+model ClassSchedule {
+  id        String   @id @default(cuid())
+  classId   String
+  dayOfWeek Int // 1=T2 2=T3 3=T4 4=T5 5=T6 6=T7 7=CN
+  startTime String // "08:00"
+  endTime   String // "10:00"
+  location  String? // "Phòng A102" hoặc "Zoom ID: 882..."
+  isOnline  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  class    Class          @relation(fields: [classId], references: [id], onDelete: Cascade)
+  sessions ClassSession[]
+
+  @@map("class_schedules")
+}
+
+model ClassSession {
+  id                 String        @id @default(cuid())
+  scheduleId         String
+  classId            String
+  date               DateTime // Ngày cụ thể
+  startTime          String
+  endTime            String
+  location           String?
+  isOnline           Boolean       @default(false)
+  status             SessionStatus @default(SCHEDULED)
+  cancelReason       String?
+  cancelledBy        String?
+  makeupForSessionId String?       @unique
+  createdAt          DateTime      @default(now())
+
+  schedule      ClassSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  class         Class         @relation(fields: [classId], references: [id], onDelete: Cascade)
+  makeupFor     ClassSession? @relation("ClassSessionMakeup", fields: [makeupForSessionId], references: [id], onDelete: Cascade)
+  makeupSession ClassSession? @relation("ClassSessionMakeup")
+
+  @@index([classId, date])
+  @@index([scheduleId, date])
+  @@map("class_sessions")
+}
+
+enum SessionStatus {
+  SCHEDULED
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum AssignType {
+  CLASS
+  INDIVIDUAL
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  GRADED
+}
+
+model HskQuestion {
+  id                  String       @id @default(cuid())
+  code                String       @unique // Q-8842
+  hanzi               String
+  pinyin              String?
+  meaningVi           String?
+  meaningEn           String?
+  hskLevel            Int // 1-6
+  type                QuestionType @default(MULTIPLE_CHOICE)
+  options             Json? // ["A","B","C","D"]
+  answer              String? // correct answer
+  explanation         String?
+  audioUrl            String?
+  category            String? // Verbs, Places, Objects...
+  tags                String[]     @default([])
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  questionText        String?
+  questionImageUrl    String?
+  representativeVocab String? // Từ vựng đại diện cho câu hỏi (lưu hanzi hoặc ID)
+
+  @@map("hsk_questions")
+}
+
+// AI-generated quiz questions, each linked to a Vocabulary word
+model AiQuestion {
+  id           String     @id @default(cuid())
+  vocabularyId String // Từ vựng đại diện cho câu hỏi này
+  vocabulary   Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+
+  // Câu hỏi do AI tạo
+  questionText  String // "学习 có nghĩa là gì?" hoặc "Từ nào có nghĩa là 'Học'?"
+  correctAnswer String // Đáp án đúng (text nghĩa hoặc chữ Hán)
+  options       Json // ["A. Học", "B. Ăn", "C. Ngủ", "D. Chơi"]
+
+  // Meta
+  hskLevel    Int // 1-6
+  type        QuestionType @default(MULTIPLE_CHOICE)
+  explanation String?
+  imageUrl    String? // URL hình ảnh minh hoạ từ AI tạo
+  difficulty  String       @default("medium") // easy | medium | hard
+  generatedBy String       @default("claude") // claude | Claude | gpt4
+  promptUsed  String? // Prompt gốc để sinh ra câu hỏi
+
+  // Trạng thái duyệt
+  status     String    @default("pending") // pending | approved | rejected
+  reviewedBy String?
+  reviewedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([vocabularyId, questionText])
+  @@map("ai_questions")
+}
+
+model PracticeSession {
+  id               String   @id @default(cuid())
+  userId           String
+  level            Int
+  durationSelected Int
+  expiresAt        DateTime
+  questions        Json
+  status           String
+  score            Int?
+  correctCount     Int?
+  totalQuestions   Int?
+  results          Json?
+  xpEarned         Int?
+  createdAt        DateTime @default(now())
+}
+
+// ─── HSK Exam Engine ─────────────────────────────────────────────────────────
+
+model Exam {
+  id                  String   @id @default(cuid())
+  name                String
+  slug                String   @unique
+  hskLevel            HskLevel
+  createdById         String
+  publishedRevisionId String?  @unique
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  createdBy         User           @relation("ExamCreatedBy", fields: [createdById], references: [id])
+  revisions         ExamRevision[] @relation("ExamRevisions")
+  publishedRevision ExamRevision?  @relation("PublishedExamRevision", fields: [publishedRevisionId], references: [id])
+  assets            ExamAsset[]
+  attempts          ExamAttempt[]
+
+  @@index([hskLevel, createdAt])
+  @@map("exams")
+}
+
+model ExamRevision {
+  id                   String             @id @default(cuid())
+  examId               String
+  version              Int
+  status               ExamRevisionStatus @default(UPLOADING)
+  verificationRevision Int                @default(0)
+  failureCode          String?
+  failureMessage       String?
+  publishedAt          DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  exam         Exam                @relation("ExamRevisions", fields: [examId], references: [id], onDelete: Cascade)
+  publishedFor Exam?               @relation("PublishedExamRevision")
+  assets       ExamAsset[]
+  sections     ExamSection[]
+  groups       ExamQuestionGroup[]
+  questions    ExamQuestion[]
+  audioCues    ExamAudioCue[]
+  jobs         ExamJob[]
+  attempts     ExamAttempt[]
+  ExamPart     ExamPart[]
+
+  @@unique([examId, version])
+  @@index([status, updatedAt])
+  @@map("exam_revisions")
+}
+
+model ExamAsset {
+  id               String          @id @default(cuid())
+  examId           String
+  revisionId       String?
+  kind             ExamAssetKind
+  status           ExamAssetStatus @default(UPLOADING)
+  objectKey        String          @unique
+  originalFilename String?
+  mimeType         String
+  sizeBytes        BigInt
+  checksum         String?
+  etag             String?
+  durationMs       Int?
+  metadata         Json?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  supersededAt     DateTime?
+
+  exam            Exam                 @relation(fields: [examId], references: [id], onDelete: Cascade)
+  revision        ExamRevision?        @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  optionImages    ExamQuestionOption[]
+  sourceAudioCues ExamAudioCue[]
+
+  @@index([examId, kind, createdAt])
+  @@index([revisionId, kind])
+  @@map("exam_assets")
+}
+
+model ExamSection {
+  id           String          @id @default(cuid())
+  revisionId   String
+  type         ExamSectionType
+  title        String
+  instructions String?
+  sortOrder    Int
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  revision  ExamRevision   @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  parts     ExamPart[]
+  questions ExamQuestion[]
+
+  @@unique([revisionId, type])
+  @@unique([revisionId, sortOrder])
+  @@map("exam_sections")
+}
+
+model ExamPart {
+  id           String   @id @default(cuid())
+  revisionId   String
+  sectionId    String
+  title        String
+  instructions String?
+  sortOrder    Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  revision  ExamRevision        @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  section   ExamSection         @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  groups    ExamQuestionGroup[]
+  questions ExamQuestion[]
+  audioCue  ExamAudioCue?
+
+  @@unique([sectionId, sortOrder])
+  @@index([revisionId, sortOrder])
+  @@map("exam_parts")
+}
+
+model ExamQuestionGroup {
+  id           String           @id @default(cuid())
+  revisionId   String
+  partId       String
+  title        String?
+  passage      String?
+  transcript   String?
+  sortOrder    Int
+  confidence   Float?
+  reviewStatus ExamReviewStatus @default(UNREVIEWED)
+  sourceRefs   Json?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  revision  ExamRevision   @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  part      ExamPart       @relation(fields: [partId], references: [id], onDelete: Cascade)
+  questions ExamQuestion[]
+  audioCue  ExamAudioCue?
+
+  @@unique([partId, sortOrder])
+  @@index([revisionId, reviewStatus])
+  @@map("exam_question_groups")
+}
+
+model ExamQuestion {
+  id             String           @id @default(cuid())
+  revisionId     String
+  sectionId      String
+  partId         String
+  groupId        String?
+  number         Int
+  sortOrder      Int
+  questionType   ExamQuestionType
+  questionText   String?
+  transcript     String?
+  answerSpec     Json?
+  explanation    String?
+  confidence     Float?
+  reviewStatus   ExamReviewStatus @default(UNREVIEWED)
+  sourceRefs     Json?
+  contentVersion Int              @default(1)
+  verifiedById   String?
+  verifiedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  revision       ExamRevision         @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  section        ExamSection          @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  part           ExamPart             @relation(fields: [partId], references: [id], onDelete: Cascade)
+  group          ExamQuestionGroup?   @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  verifiedBy     User?                @relation("ExamQuestionVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  options        ExamQuestionOption[]
+  audioCue       ExamAudioCue?
+  attemptAnswers ExamAttemptAnswer[]
+
+  @@unique([revisionId, number])
+  @@unique([revisionId, sortOrder])
+  @@index([revisionId, reviewStatus])
+  @@index([sectionId, sortOrder])
+  @@map("exam_questions")
+}
+
+model ExamQuestionOption {
+  id           String   @id @default(cuid())
+  questionId   String
+  key          String
+  text         String?
+  imageAssetId String?
+  sortOrder    Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  question   ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  imageAsset ExamAsset?   @relation(fields: [imageAssetId], references: [id], onDelete: SetNull)
+
+  @@unique([questionId, key])
+  @@unique([questionId, sortOrder])
+  @@map("exam_question_options")
+}
+
+model ExamAudioCue {
+  id                 String           @id @default(cuid())
+  revisionId         String
+  sourceAudioAssetId String
+  questionId         String?          @unique
+  groupId            String?          @unique
+  partId             String?          @unique
+  suggestedStartMs   Int?
+  suggestedEndMs     Int?
+  verifiedStartMs    Int?
+  verifiedEndMs      Int?
+  boundaryRevision   Int              @default(0)
+  confidence         Float?
+  reviewStatus       ExamReviewStatus @default(UNREVIEWED)
+  verifiedById       String?
+  verifiedAt         DateTime?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  revision         ExamRevision         @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  sourceAudioAsset ExamAsset            @relation(fields: [sourceAudioAssetId], references: [id])
+  question         ExamQuestion?        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  group            ExamQuestionGroup?   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  part             ExamPart?            @relation(fields: [partId], references: [id], onDelete: Cascade)
+  verifiedBy       User?                @relation("ExamAudioCueVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  generatedAudio   ExamGeneratedAudio[]
+
+  @@index([revisionId, reviewStatus])
+  @@index([sourceAudioAssetId])
+  @@map("exam_audio_cues")
+}
+
+model ExamGeneratedAudio {
+  id               String                   @id @default(cuid())
+  cueId            String
+  kind             ExamGeneratedAudioKind
+  boundaryRevision Int
+  status           ExamGeneratedAudioStatus @default(PENDING)
+  objectKey        String                   @unique
+  mimeType         String                   @default("audio/mpeg")
+  sizeBytes        BigInt?
+  checksum         String?
+  durationMs       Int?
+  error            String?
+  generatedAt      DateTime?
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+
+  cue ExamAudioCue @relation(fields: [cueId], references: [id], onDelete: Cascade)
+
+  @@unique([cueId, kind, boundaryRevision])
+  @@index([status, updatedAt])
+  @@map("exam_generated_audio")
+}
+
+model ExamJob {
+  id           String        @id @default(cuid())
+  revisionId   String
+  type         ExamJobType
+  status       ExamJobStatus @default(QUEUED)
+  stage        String        @default("queued")
+  progress     Int           @default(0)
+  attempt      Int           @default(0)
+  maxAttempts  Int           @default(3)
+  runAfter     DateTime      @default(now())
+  lockedAt     DateTime?
+  lockedBy     String?
+  heartbeatAt  DateTime?
+  dedupeKey    String        @unique
+  input        Json?
+  errorCode    String?
+  errorMessage String?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  revision ExamRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@index([status, runAfter, createdAt])
+  @@index([revisionId, createdAt])
+  @@index([heartbeatAt])
+  @@map("exam_jobs")
+}
+
+model ExamAttempt {
+  id                String            @id @default(cuid())
+  examId            String
+  revisionId        String
+  userId            String
+  mode              ExamAttemptMode
+  status            ExamAttemptStatus @default(IN_PROGRESS)
+  retryOfAttemptId  String?
+  questionFilter    Json?
+  currentSectionId  String?
+  currentQuestionId String?
+  version           Int               @default(1)
+  score             Float?
+  correctCount      Int?
+  totalQuestions    Int?
+  sectionScores     Json?
+  startedAt         DateTime          @default(now())
+  expiresAt         DateTime?
+  submittedAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  exam           Exam                @relation(fields: [examId], references: [id])
+  revision       ExamRevision        @relation(fields: [revisionId], references: [id])
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  retryOfAttempt ExamAttempt?        @relation("ExamAttemptRetry", fields: [retryOfAttemptId], references: [id], onDelete: SetNull)
+  retries        ExamAttempt[]       @relation("ExamAttemptRetry")
+  answers        ExamAttemptAnswer[]
+
+  @@index([userId, status, updatedAt])
+  @@index([examId, userId, createdAt])
+  @@index([revisionId])
+  @@map("exam_attempts")
+}
+
+model ExamAttemptAnswer {
+  id            String    @id @default(cuid())
+  attemptId     String
+  questionId    String
+  answer        Json
+  isCorrect     Boolean?
+  awardedPoints Float?
+  timeSpentMs   Int       @default(0)
+  checkedAt     DateTime?
+  answeredAt    DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  attempt  ExamAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question ExamQuestion @relation(fields: [questionId], references: [id])
+
+  @@unique([attemptId, questionId])
+  @@index([questionId])
+  @@map("exam_attempt_answers")
+}
+
+// ─── Account Settings ────────────────────────────────────────────────────────
+
+enum Gender {
+  male
+  female
+  other
+  prefer_not_to_say
+}
+
+model UserProfile {
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  bio         String?
+  phone       String?
+  dateOfBirth DateTime?
+  gender      Gender?
+  avatar      String? // Local avatar URL managed by the app
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+// ─── App Settings ─────────────────────────────────────────────────────────────
+model AppSetting {
+  id        String   @id @default("global") // single-row key
+  theme     String   @default("red") // primary color: "red" | "blue" | "green" | "purple" | "orange" | "teal" | "pink"
+  themeMode String   @default("light") // "light" | "dark" | "system"
+  updatedAt DateTime @updatedAt
+
+  @@map("app_settings")
+}

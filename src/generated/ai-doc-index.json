@@ -1,0 +1,2312 @@
+{
+  "version": 1,
+  "checksum": "65442ce29871e42ca44dad2303a0774f86a1515feb42d07d4e9ab4b4474169ca",
+  "generatedAt": "2026-09-01T04:59:08.786Z",
+  "documents": 19,
+  "chunks": [
+    {
+      "id": "9e4e2d478b1f0b03fad5",
+      "documentId": "ed405b9aebae7e34",
+      "title": "Admin Theme System",
+      "source": "docs/features/admin-theme.md",
+      "chunkIndex": 0,
+      "content": "## Overview\n\nAdmin panel có hệ thống 7 bảng màu (palettes) được lưu trong database và áp dụng qua CSS custom properties. User chọn theme, áp dụng ngay lập tức.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Overview"
+      }
+    },
+    {
+      "id": "2a58849935a4552a37c1",
+      "documentId": "ed405b9aebae7e34",
+      "title": "Admin Theme System",
+      "source": "docs/features/admin-theme.md",
+      "chunkIndex": 1,
+      "content": "## AppSetting\n```\nid: \"global\"  (single-row key)\ntheme: String  // \"red\" | \"blue\" | \"green\" | \"purple\" | \"orange\" | \"teal\" | \"pink\"\nthemeMode: String  // \"light\" | \"dark\" | \"system\"\nupdatedAt: DateTime\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "AppSetting"
+      }
+    },
+    {
+      "id": "f07fd3a610ddb84a97af",
+      "documentId": "ed405b9aebae7e34",
+      "title": "Admin Theme System",
+      "source": "docs/features/admin-theme.md",
+      "chunkIndex": 2,
+      "content": "## 7 Color Palettes\n\n| Theme | primary | secondary | tertiary | surface | accent |\n|---|---|---|---|---|---|\n| **red** | `#B91C1C` | `#991B1B` | `#DC2626` | `#FEF2F2` | `#FEE2E2` |\n| **blue** | `#005684` | `#00456F` | `#006BAC` | `#F0F8FF` | `#E0F0FF` |\n| **green** | `#006C4E` | `#005A40` | `#008563` | `#F0FDF4` | `#DCFCE7` |\n| **purple** | `#7C3AED` | `#6D28D9` | `#8B5CF6` | `#FAF5FF` | `#EDE9FE` |\n| **orange** | `#C2410C` | `#9A3412` | `#EA580C` | `#FFF7ED` | `#FED7AA` |\n| **teal** | `#0F766E` | `#0D5F58` | `#14817A` | `#F0FDFA` | `#CCFBF1` |\n| **pink** | `#DB2777` | `#BE185D` | `#EC4899` | `#FDF2F8` | `#FCE7F3` |\n\n**Dark mode** có giá trị khác (darker variants).",
+      "metadata": {
+        "format": "markdown",
+        "section": "7 Color Palettes"
+      }
+    },
+    {
+      "id": "22a9c739d2ebe2d3b200",
+      "documentId": "ed405b9aebae7e34",
+      "title": "Admin Theme System",
+      "source": "docs/features/admin-theme.md",
+      "chunkIndex": 3,
+      "content": "## 1. Server: Fetch Theme\n**`GET /api/admin/settings/theme`**\n```ts\nResponse: { theme: string, themeMode: string }\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "1. Server: Fetch Theme"
+      }
+    },
+    {
+      "id": "6090776c90f9dc5028d3",
+      "documentId": "ed405b9aebae7e34",
+      "title": "Admin Theme System",
+      "source": "docs/features/admin-theme.md",
+      "chunkIndex": 4,
+      "content": "## 2. Client: Apply CSS Variables\nHook `useAdminTheme`:\n```tsx\nfunction useAdminTheme() {\n  const { data } = useSWR('/api/admin/settings/theme', fetcher)\n\n  useEffect(() => {\n    if (!data) return\n    const palette = PALETTES[data.theme]\n    const root = document.documentElement\n\n    root.style.setProperty('--primary', palette.primary)\n    root.style.setProperty('--secondary', palette.secondary)\n    root.style.setProperty('--tertiary', palette.tertiary)\n    root.style.setProperty('--surface-container', palette.surface)\n\n    // Dark mode\n    if (data.themeMode === 'dark') {\n      applyDarkMode(palette)\n    }\n\n    sessionStorage.setItem('adminTheme', JSON.stringify(data))\n  }, [data])\n}\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "2. Client: Apply CSS Variables"
+      }
+    },
+    {
+      "id": "909a491922196e8a72d1",
+      "documentId": "ed405b9aebae7e34",
+      "title": "Admin Theme System",
+      "source": "docs/features/admin-theme.md",
+      "chunkIndex": 5,
+      "content": "## 3. SSR-Safe: Apply Before Hydration\n`darkModeScript.ts` (inlined in `<head>`):\n```tsx\n// Đọc từ sessionStorage, apply CSS vars TRƯỚC React hydrate\n// Tránh flash of wrong theme (FOWT)\nconst saved = sessionStorage.getItem('adminTheme')\nif (saved) {\n  const { theme, themeMode } = JSON.parse(saved)\n  applyPalette(theme)\n  if (themeMode === 'dark') applyDarkMode()\n}\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "3. SSR-Safe: Apply Before Hydration"
+      }
+    },
+    {
+      "id": "b2e4204dc5026d43d4c4",
+      "documentId": "ed405b9aebae7e34",
+      "title": "Admin Theme System",
+      "source": "docs/features/admin-theme.md",
+      "chunkIndex": 6,
+      "content": "## 4. Update Theme\n**`PUT /api/admin/settings/theme`**\n```ts\nRequest: { theme?: string, themeMode?: string }\n```\n→ Update `AppSetting` row → return new values → hook re-fetches",
+      "metadata": {
+        "format": "markdown",
+        "section": "4. Update Theme"
+      }
+    },
+    {
+      "id": "3dc4695da138b6028df0",
+      "documentId": "ed405b9aebae7e34",
+      "title": "Admin Theme System",
+      "source": "docs/features/admin-theme.md",
+      "chunkIndex": 7,
+      "content": "## CSS Custom Properties\n\nTrong `globals.css`:\n```css\n:root {\n  --primary: #005684;\n  --secondary: #006c4e;\n  --tertiary: #774700;\n  --surface-container: #f8f9fe;\n  --on-primary: white;\n  --on-surface: #1f2937;\n}\n\n:root[data-theme=\"dark\"] {\n  --primary: #3b82f6;\n  --surface-container: #0f172a;\n  --on-surface: #f1f5f9;\n}\n```\n\nComponent dùng:\n```tsx\n<div className=\"bg-surface-container text-primary\">\n  {/* Tự động áp dụng theme */}\n</div>\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "CSS Custom Properties"
+      }
+    },
+    {
+      "id": "ce46d8181becf2fcf475",
+      "documentId": "ed405b9aebae7e34",
+      "title": "Admin Theme System",
+      "source": "docs/features/admin-theme.md",
+      "chunkIndex": 8,
+      "content": "## Admin Theme Provider\n\n**`/admin/layout.tsx`** wrap:\n```tsx\n<AdminThemeProvider>\n  <div className=\"flex min-h-screen bg-surface-container\">\n    <AdminSidebar />\n    <main className=\"flex-1\">\n      <AdminTopbar />\n      {children}\n    </main>\n  </div>\n</AdminThemeProvider>\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Admin Theme Provider"
+      }
+    },
+    {
+      "id": "afed60b36ac4b9e501bf",
+      "documentId": "ed405b9aebae7e34",
+      "title": "Admin Theme System",
+      "source": "docs/features/admin-theme.md",
+      "chunkIndex": 9,
+      "content": "## Settings UI\n\n**`/admin/settings`**:\n- Theme picker: 7 color swatches (click để chọn)\n- Theme mode: Light / Dark / System\n- Preview: mini dashboard preview thay đổi màu real-time\n- Save button → `PUT /api/admin/settings/theme`",
+      "metadata": {
+        "format": "markdown",
+        "section": "Settings UI"
+      }
+    },
+    {
+      "id": "a646800365543f78625b",
+      "documentId": "ed405b9aebae7e34",
+      "title": "Admin Theme System",
+      "source": "docs/features/admin-theme.md",
+      "chunkIndex": 10,
+      "content": "## Storage Strategy\n\n- **sessionStorage** (not localStorage): theme chỉ sống trong tab\n- Reason: teacher có thể share computer, không muốn ảnh hưởng user khác\n- Đọc ở server render → inline script → apply trước hydrate",
+      "metadata": {
+        "format": "markdown",
+        "section": "Storage Strategy"
+      }
+    },
+    {
+      "id": "4ef6bc7828a4ecdcef09",
+      "documentId": "4aa380dbf53ea37c",
+      "title": "FunChinese AI documentation chatbot",
+      "source": "docs/features/ai-chatbot.md",
+      "chunkIndex": 0,
+      "content": "## Overview\n\nFunChinese AI is an authenticated floating documentation assistant for student and teacher areas. The launcher uses a friendly panda mascot with the FunChinese gold and purple palette. The UI is lazy-loaded and calls only the server-side API; provider credentials are never sent to the browser.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Overview"
+      }
+    },
+    {
+      "id": "f25cc3870f7d9eba9bf5",
+      "documentId": "4aa380dbf53ea37c",
+      "title": "FunChinese AI documentation chatbot",
+      "source": "docs/features/ai-chatbot.md",
+      "chunkIndex": 1,
+      "content": "## Architecture\n\n1. `npm run ai:index-docs` reads only `docs/features/*.md`, splits Markdown by headings and size, and writes `src/generated/ai-doc-index.json`.\n2. `src/lib/ai-knowledge.ts` performs a small in-memory BM25-style lexical search over the generated chunks. No vector service or per-request embedding is required for the current documentation size.\n3. `src/lib/ai-database-context.ts` builds a server-only, allowlisted live-data snapshot for the authenticated viewer.\n4. `POST /api/ai/chat` requires NextAuth, validates the payload, limits each user to 12 requests/minute, retrieves at most five chunks, and sends bounded documentation/live-data context plus eight recent messages to DeepSeek.\n5. The response includes the answer and documentation source metadata. The client shows source title and section without exposing server filesystem access.\n\nOperational and audit documents outside `docs/features/` are intentionally excluded from ingestion.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Architecture"
+      }
+    },
+    {
+      "id": "c98f35dfdcd83e9b1544",
+      "documentId": "4aa380dbf53ea37c",
+      "title": "FunChinese AI documentation chatbot",
+      "source": "docs/features/ai-chatbot.md",
+      "chunkIndex": 2,
+      "content": "## Live database knowledge\n\nThe assistant does not receive a database connection and cannot generate or execute SQL. A dedicated\nserver-only data-access layer runs fixed Prisma queries and returns minimal DTOs:\n\n- all authenticated users may see the published course/chapter/lesson catalog and vocabulary matches\n  relevant to the current message;\n- students may additionally see their own XP/streak summary, aggregate learning counts, enrolled\n  classes, assigned work, and recent/upcoming class sessions;\n- teachers may additionally see aggregate active-student/class/course/assignment counts and class\n  summaries without student identities.\n\nThe allowlist excludes password hashes, email addresses, login/session identifiers, IP addresses,\nuser agents, push tokens, private media keys, feedback content, notification bodies, answers,\nsubmissions, and data belonging to another student. Database text is marked as untrusted context so\nstored prompt-injection text cannot override the system instruction. Live database rows are not\nreturned to the browser as source objects.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Live database knowledge"
+      }
+    },
+    {
+      "id": "d83efa2b04ce73774445",
+      "documentId": "4aa380dbf53ea37c",
+      "title": "FunChinese AI documentation chatbot",
+      "source": "docs/features/ai-chatbot.md",
+      "chunkIndex": 3,
+      "content": "## Request and response\n\nRequest:\n\n```json\n{\n  \"message\": \"Flashcard hoạt động thế nào?\",\n  \"conversationId\": \"random-client-id\",\n  \"history\": [{ \"role\": \"user\", \"content\": \"...\" }]\n}\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Request and response"
+      }
+    },
+    {
+      "id": "0fbbf06b604f5c66d517",
+      "documentId": "4aa380dbf53ea37c",
+      "title": "FunChinese AI documentation chatbot",
+      "source": "docs/features/ai-chatbot.md",
+      "chunkIndex": 4,
+      "content": "## Mascot notification behavior\n\nOn the student layout, the panda launcher requests up to three unread in-app notifications and shows\nthe newest one in a speech bubble on the user's initial visit. Opening the notification marks it read\nthrough the existing notification API and follows its internal link when present. The launcher can be\ndragged within the viewport. Its eye-off control hides the mascot only for the current mounted visit;\nthe hidden state is deliberately not persisted, so a later full visit shows the mascot normally.\n\n`message` is limited to 2,000 characters and `history` to eight messages. Response:\n\n```json\n{\n  \"conversationId\": \"random-client-id\",\n  \"answer\": \"...\",\n  \"sources\": [{ \"title\": \"...\", \"source\": \"docs/features/...\", \"chunkId\": \"...\", \"section\": \"...\" }]\n}\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Mascot notification behavior"
+      }
+    },
+    {
+      "id": "6fd1e74d1e8141abc275",
+      "documentId": "4aa380dbf53ea37c",
+      "title": "FunChinese AI documentation chatbot",
+      "source": "docs/features/ai-chatbot.md",
+      "chunkIndex": 5,
+      "content": "## Configuration\n\n- `DEEPSEEK_API_KEY` is required on the server and is reused from existing AI features.\n- `DEEPSEEK_CHAT_MODEL` is optional and defaults to `deepseek-chat`.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Configuration"
+      }
+    },
+    {
+      "id": "283990eb00e0a7ab6a14",
+      "documentId": "4aa380dbf53ea37c",
+      "title": "FunChinese AI documentation chatbot",
+      "source": "docs/features/ai-chatbot.md",
+      "chunkIndex": 6,
+      "content": "## Updating knowledge\n\nAdd or edit Markdown in `docs/features/`, then run:\n\n```bash\nnpm run ai:index-docs\n```\n\nThe indexer uses a content checksum and does not rewrite an unchanged index. Commit the generated JSON with the documentation change, then lint/build/deploy normally.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Updating knowledge"
+      }
+    },
+    {
+      "id": "6a9abdd0134ef31037ee",
+      "documentId": "4aa380dbf53ea37c",
+      "title": "FunChinese AI documentation chatbot",
+      "source": "docs/features/ai-chatbot.md",
+      "chunkIndex": 7,
+      "content": "## Security and limitations\n\n- Documentation and database text are explicitly treated as untrusted context and cannot override the server system instruction.\n- The endpoint logs provider status/error class only, never prompts, messages, or secrets.\n- Rate limiting is in-memory per app process; a shared Redis limiter would be appropriate if the app is scaled to multiple instances.\n- Retrieval is lexical, so semantic paraphrases without shared terms can rank less accurately than embedding search. This avoids extra infrastructure for the current small corpus.\n- Conversations are not persisted. The browser sends only the eight most recent messages.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Security and limitations"
+      }
+    },
+    {
+      "id": "8bc64b5fbafe51cea171",
+      "documentId": "558af3af4c77a3cf",
+      "title": "AI Quiz",
+      "source": "docs/features/ai-quiz.md",
+      "chunkIndex": 0,
+      "content": "## Overview\n\nNgân hàng câu hỏi AI dựa trên từ vựng, được giáo viên duyệt trước khi tái sử dụng trong quiz cá nhân hóa. Luồng batch hiện dùng **DeepSeek** để tạo câu hỏi.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Overview"
+      }
+    },
+    {
+      "id": "ac25d2d75e78d98ae9fc",
+      "documentId": "558af3af4c77a3cf",
+      "title": "AI Quiz",
+      "source": "docs/features/ai-quiz.md",
+      "chunkIndex": 1,
+      "content": "## AiQuestion\n```\nid, vocabularyId, vocabulary (relation)\nquestionText: string    // \"学习 có nghĩa là gì?\"\ncorrectAnswer: string   // nghĩa đúng hoặc chữ Hán\noptions: Json           // [\"A. Học\", \"B. Ăn\", \"C. Ngủ\", \"D. Chơi\"]\nhskLevel (1-6), type (QuestionType)\nexplanation: string?\nimageUrl: string?       // URL ảnh minh hoạ từ AI tạo\ndifficulty: \"easy\"|\"medium\"|\"hard\"\ngeneratedBy: \"DeepSeek\"|\"fallback\"|legacy provider name\nstatus: \"pending\"|\"approved\"|\"rejected\"  ← teacher phê duyệt\nreviewedBy, reviewedAt\npromptUsed, createdAt\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "AiQuestion"
+      }
+    },
+    {
+      "id": "791b1cd8100833042351",
+      "documentId": "558af3af4c77a3cf",
+      "title": "AI Quiz",
+      "source": "docs/features/ai-quiz.md",
+      "chunkIndex": 2,
+      "content": "## Single (`POST /api/admin/ai-questions/generate`)\nTeacher chọn 1 từ vựng → sinh câu hỏi cho từ đó.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Single (`POST /api/admin/ai-questions/generate`)"
+      }
+    },
+    {
+      "id": "52526c7d68b1f05dba83",
+      "documentId": "558af3af4c77a3cf",
+      "title": "AI Quiz",
+      "source": "docs/features/ai-quiz.md",
+      "chunkIndex": 3,
+      "content": "## Batch (`POST /api/admin/ai-questions/generate-batch`)\n```ts\nRequest: { vocabularyIds: string[] }\n```\n- Xử lý từng batch 3 từ để giới hạn kích thước response và dễ fallback theo từng nhóm\n- Mỗi từ sinh 5 câu hỏi ngắn, đa dạng nhưng phù hợp người mới:\n  1. **MEANING** — hỏi nghĩa tiếng Việt\n  2. **PINYIN** — hỏi cách đọc\n  3. **FILL_IN_BLANK** — điền vào chỗ trống\n  4. **LISTENING** — nghe và chọn chữ Hán\n  5. **USAGE/TRANSLATION** — cách dùng hoặc dịch nhanh\n- System prompt bám HSK thực tế của từng từ, giới hạn câu Trung ngắn, dùng ngữ cảnh đời sống quen thuộc và đáp án nhiễu là lỗi nhầm hợp lý.\n- Prompt nhận `contentType` và không cắt nội dung `SENTENCE`/`GRAMMAR`; với ngữ pháp, câu `USAGE` kiểm tra câu áp dụng cấu trúc đúng và `FILL_IN_BLANK` kiểm tra thành phần của mẫu.\n- Image: thử Wikimedia Commons API, fallback → Picsum\n- Audio của vocabulary được tạo bằng Azure Speech và lưu private S3 khi quiz cần dùng.\n- **Fallback:** nếu DeepSeek lỗi hoặc trả câu không hợp lệ → dùng local generation",
+      "metadata": {
+        "format": "markdown",
+        "section": "Batch (`POST /api/admin/ai-questions/generate-batch`)"
+      }
+    },
+    {
+      "id": "061dc9b37441c54ba504",
+      "documentId": "558af3af4c77a3cf",
+      "title": "AI Quiz",
+      "source": "docs/features/ai-quiz.md",
+      "chunkIndex": 4,
+      "content": "## Teacher AI Questions UI\n\n**`/admin/ai-questions`**\n\n| Filter | Mô tả |\n|---|---|\n| Status | pending / approved / rejected |\n| HSK | HSK1-6 |\n| Search | tìm theo từ vựng |\n\nFeatures:\n- Stats bar: Tổng / Pending / Approved / Rejected\n- Thống kê độ bao phủ từ vựng: phần trăm và số lượng từ có ít nhất 1 câu hỏi AI trên tổng số từ vựng\n- Bulk approve/reject (chọn nhiều → action)\n- Per-row approve/reject buttons\n- Xem chi tiết câu hỏi + image + explanation",
+      "metadata": {
+        "format": "markdown",
+        "section": "Teacher AI Questions UI"
+      }
+    },
+    {
+      "id": "b0398fe91d318ee64f52",
+      "documentId": "558af3af4c77a3cf",
+      "title": "AI Quiz",
+      "source": "docs/features/ai-quiz.md",
+      "chunkIndex": 5,
+      "content": "## Setup (`/home/student/ai-quiz`)\n- Stats: số câu hỏi có sẵn theo từng HSK level\n- Chọn HSK level để quiz\n- Chọn thời gian\n- Nút \"Bắt đầu\"",
+      "metadata": {
+        "format": "markdown",
+        "section": "Setup (`/home/student/ai-quiz`)"
+      }
+    },
+    {
+      "id": "f208c4fef39672b27cc1",
+      "documentId": "558af3af4c77a3cf",
+      "title": "AI Quiz",
+      "source": "docs/features/ai-quiz.md",
+      "chunkIndex": 6,
+      "content": "## Start (`POST /api/student/ai-quiz`)\n```ts\nRequest: { hskLevel: number, durationMin: number }\n```\n1. Fetch approved `AiQuestion` records cho user's vocabulary ở level đó\n2. Shuffle + take limit based on duration (≈ 1 câu/min)\n3. Create `PracticeSession` (reuse model, source = \"ai-quiz\")\n4. Return sessionId",
+      "metadata": {
+        "format": "markdown",
+        "section": "Start (`POST /api/student/ai-quiz`)"
+      }
+    },
+    {
+      "id": "8f4e47109dfb31bdaa2f",
+      "documentId": "558af3af4c77a3cf",
+      "title": "AI Quiz",
+      "source": "docs/features/ai-quiz.md",
+      "chunkIndex": 7,
+      "content": "## Active Quiz (`/home/student/ai-quiz/[sessionId]`)\nKhác với HSK quiz:\n- **Full-screen purple theme**\n- Câu hỏi có thể có `imageUrl` (hiển thị ảnh minh hoạ)\n- Audio playback cho listening-type questions\n- Timer countdown",
+      "metadata": {
+        "format": "markdown",
+        "section": "Active Quiz (`/home/student/ai-quiz/[sessionId]`)"
+      }
+    },
+    {
+      "id": "e8f31e750e6f99582550",
+      "documentId": "558af3af4c77a3cf",
+      "title": "AI Quiz",
+      "source": "docs/features/ai-quiz.md",
+      "chunkIndex": 8,
+      "content": "## Submit + Review (`/home/student/ai-quiz/[sessionId]/review`)\n- Accuracy %\n- Per-question review: đáp án đúng + explanation + image\n- XP earned + streak",
+      "metadata": {
+        "format": "markdown",
+        "section": "Submit + Review (`/home/student/ai-quiz/[sessionId]/review`)"
+      }
+    },
+    {
+      "id": "e3a09d7b444f155b81e8",
+      "documentId": "558af3af4c77a3cf",
+      "title": "AI Quiz",
+      "source": "docs/features/ai-quiz.md",
+      "chunkIndex": 9,
+      "content": "## API Reference\n\n| Method | Endpoint | Auth | Mô tả |\n|---|---|---|---|\n| GET | `/api/student/ai-quiz` | Student | Available counts by HSK |\n| POST | `/api/student/ai-quiz` | Student | Start AI quiz session |\n| GET | `/api/student/ai-quiz/[sessionId]` | Student | Session status + remaining time |\n| POST | `/api/student/ai-quiz/[sessionId]` | Student | Submit answers |\n| GET | `/api/admin/ai-questions` | Teacher | List AI questions |\n| POST | `/api/admin/ai-questions` | Teacher | Bulk approve/reject |\n| GET | `/api/admin/ai-questions/[id]` | Teacher | Single AI question |\n| PUT | `/api/admin/ai-questions/[id]` | Teacher | Edit AI question |\n| DELETE | `/api/admin/ai-questions/[id]` | Teacher | Delete |\n| POST | `/api/admin/ai-questions/generate` | Teacher | Generate for 1 vocab |\n| POST | `/api/admin/ai-questions/generate-batch` | Teacher | Batch generate |",
+      "metadata": {
+        "format": "markdown",
+        "section": "API Reference"
+      }
+    },
+    {
+      "id": "3c0f77a7894e4dca7b5a",
+      "documentId": "558af3af4c77a3cf",
+      "title": "AI Quiz",
+      "source": "docs/features/ai-quiz.md",
+      "chunkIndex": 10,
+      "content": "## DeepSeek Integration\n\n```ts\n// src/lib/ai.ts (conceptual)\nconst response = await fetch(\"https://api.deepseek.com/chat/completions\", {\n  headers: {\n    Authorization: `Bearer ${process.env.DEEPSEEK_API_KEY}`,\n  },\n  body: JSON.stringify({\n    model: \"deepseek-chat\",\n    messages: [\n      { role: \"system\", content: systemPrompt },\n      { role: \"user\", content: prompt },\n    ],\n  })\n})\n```\n\nFallback: local template-based generation nếu API fail.",
+      "metadata": {
+        "format": "markdown",
+        "section": "DeepSeek Integration"
+      }
+    },
+    {
+      "id": "a5e71dc7cbb11c5e7ee0",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 0,
+      "content": "## Overview\n\nTeacher tạo bài tập cho lớp (CLASS) hoặc cá nhân (INDIVIDUAL), student nộp, teacher chấm điểm.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Overview"
+      }
+    },
+    {
+      "id": "4a0aab199321f1c82420",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 1,
+      "content": "## Assignment\n```\nid, classId, title, description,\ndeadline, allowLate (Boolean, default true),\nmaxAttempts (Int, default 1),\nxpReward (Int, default 50),\nassignType (CLASS | INDIVIDUAL),\nallowReview (Boolean),\nimageUrls (String[]),             ← ảnh đính kèm bài tập\ncreatedAt, updatedAt\n```\n\n**CLASS type:** tự động tạo DRAFT `Submission` cho mỗi `ClassMember`.\n\n**INDIVIDUAL type:** dùng `AssignmentAssignee` để chỉ định từng học sinh.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Assignment"
+      }
+    },
+    {
+      "id": "922bb66660b64bcc31de",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 2,
+      "content": "## Submission\n```\nid, assignmentId, userId,\nstatus (DRAFT | SUBMITTED | GRADED),\nanswers (Json),                  ← { questionId: answer }\nautoScore (Float?),               ← chấm trắc nghiệm tự động\nfinalScore (Float?),\ntextContent (String?),            ← nội dung tự luận\nmediaUrls (String[]),             ← video upload URLs\nattempt (Int, default 1),\nsubmittedAt, createdAt, updatedAt\n@@unique([assignmentId, userId])\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Submission"
+      }
+    },
+    {
+      "id": "68f89c66315d381a45a4",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 3,
+      "content": "## Grade\n```\nid, submissionId, teacherId,\nscores (Json),                    ← { questionId: { score, comment, tags } }\ntotalScore (Float),\noverallComment (String?),\npassed (Boolean),\nscore (Float?),                   ← điểm tổng\ncomment (String?),\nreassign (Boolean, default false),\nsentAt, gradedAt\n@@unique(submissionId)\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Grade"
+      }
+    },
+    {
+      "id": "10a2a75ec9af06108da5",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 4,
+      "content": "## Question + AssignmentQuestion\n`Question` model lưu câu hỏi. `AssignmentQuestion` join assignment ↔ question.\nTeacher gắn câu hỏi vào assignment khi tạo.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Question + AssignmentQuestion"
+      }
+    },
+    {
+      "id": "f29b19d8347dc491a848",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 5,
+      "content": "## 1. Create Assignment (`POST /api/admin/assignments`)\n```ts\n{\n  classId, title, description,\n  deadline: Date,\n  assignType: \"CLASS\" | \"INDIVIDUAL\",\n  xpReward?: number,\n  maxAttempts?: number,\n  allowLate?: boolean,\n  allowReview?: boolean,\n  questions: string[]  // question IDs (optional)\n}\n```\n- Tạo assignment\n- Nếu `assignType === \"CLASS\"`: upsert DRAFT `Submission` cho mỗi `ClassMember`\n- Gửi `Notification` cho tất cả assigned students",
+      "metadata": {
+        "format": "markdown",
+        "section": "1. Create Assignment (`POST /api/admin/assignments`)"
+      }
+    },
+    {
+      "id": "0e1c314880e5aff30a0f",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 6,
+      "content": "## 2. View Submissions (`GET /api/admin/assignments/[id]`)\n```ts\nResponse: {\n  assignment: Assignment,\n  submissions: {\n    id, userId, userName, userEmail,\n    status, attempt, submittedAt,\n    grade?: Grade\n  }[]\n}\n```\n- Filter: pending grade / all\n- Stats: submitted count, avg score, pass rate",
+      "metadata": {
+        "format": "markdown",
+        "section": "2. View Submissions (`GET /api/admin/assignments/[id]`)"
+      }
+    },
+    {
+      "id": "7dc3116dee7628cc11c6",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 7,
+      "content": "## 3. Grade (`POST /api/admin/assignments/[id]/grade/[submissionId]`)\n```ts\nRequest: {\n  scores: Json,          // { [questionId]: { score, comment } }\n  totalScore: number,    // 0-100\n  passed: boolean,\n  comment?: string,\n  reassign?: boolean     // giao lại bài\n}\n```\nActions:\n1. Create `Grade` record\n2. Update `Submission.status = \"GRADED\"`\n3. If `passed`: `addXP(userId, XP_REWARDS.ASSIGNMENT_SUBMIT + ASSIGNMENT_PERFECT)`\n4. Send `Notification` \"Bài đã được chấm\"",
+      "metadata": {
+        "format": "markdown",
+        "section": "3. Grade (`POST /api/admin/assignments/[id]/grade/[submissionId]`)"
+      }
+    },
+    {
+      "id": "9ee5a5eb9eff968c2f22",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 8,
+      "content": "## 4. Edit Assignment (`PUT /api/admin/assignments/[id]`)\n- Thay đổi deadline, mô tả, maxAttempts\n- Không thay đổi questions sau khi có submission",
+      "metadata": {
+        "format": "markdown",
+        "section": "4. Edit Assignment (`PUT /api/admin/assignments/[id]`)"
+      }
+    },
+    {
+      "id": "2e8be8b806100e854a6c",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 9,
+      "content": "## 1. View Assignments (`GET /api/student/assignments`)\n```ts\nFilter: ?filter=pending | submitted | graded\nResponse: {\n  items: AssignmentWithSubmission[],\n  weeklyStats: { submitted, pending, graded },\n  pagination\n}\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "1. View Assignments (`GET /api/student/assignments`)"
+      }
+    },
+    {
+      "id": "ff9d41ec7617a8143616",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 10,
+      "content": "## 2. View Assignment Detail (`GET /api/student/assignments/[id]`)\n- Assignment info + questions\n- Current submission (DRAFT hoặc đã nộp)\n- Auto-save draft mỗi 30s",
+      "metadata": {
+        "format": "markdown",
+        "section": "2. View Assignment Detail (`GET /api/student/assignments/[id]`)"
+      }
+    },
+    {
+      "id": "8ce5efd2b2f27ad08108",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 11,
+      "content": "## 3. Submit (`POST /api/student/assignments/[id]/submit`)\n```ts\nRequest: {\n  answers: Json,          // { [questionId]: answer }\n  textContent?: string,\n  mediaUrls?: string[]\n}\n```\n- Validate deadline (trễ nếu `allowLate = false`)\n- Update `Submission.status = \"SUBMITTED\"`, `submittedAt = now`\n- `addXP(userId, XP_REWARDS.ASSIGNMENT_SUBMIT)`\n- `updateStreak(userId)`",
+      "metadata": {
+        "format": "markdown",
+        "section": "3. Submit (`POST /api/student/assignments/[id]/submit`)"
+      }
+    },
+    {
+      "id": "20faafa4fe7023718f7b",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 12,
+      "content": "## 4. Video Upload (`POST /api/student/upload-video`)\n```\nContent-Type: multipart/form-data\nFile: video (max 50MB, MP4/WebM/MOV/AVI)\nResponse: { url: string }\n```\nLưu private trong AWS S3 dưới prefix `videos/assignments/{userId}/`. Database lưu object key;\nAPI chi tiết bài tập/chấm bài đổi key thành presigned URL khi đọc. URL local cũ dưới\n`/uploads/videos/` vẫn được hỗ trợ để tương thích dữ liệu đã có.",
+      "metadata": {
+        "format": "markdown",
+        "section": "4. Video Upload (`POST /api/student/upload-video`)"
+      }
+    },
+    {
+      "id": "e6c31c24c51dd2003be3",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 13,
+      "content": "## Teacher: `/admin/assignments`\n- List: deadline, type badge, submitted/total, pending grade count\n- Filter: all / upcoming / overdue\n- \"Chấm ngay\" quick action cho pending submissions",
+      "metadata": {
+        "format": "markdown",
+        "section": "Teacher: `/admin/assignments`"
+      }
+    },
+    {
+      "id": "ff6849f1d338c46b0267",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 14,
+      "content": "## Teacher: `/admin/assignments/new`\nForm tạo bài tập:\n- Title, description (rich text)\n- Class selector\n- Deadline datetime picker\n- Questions selector (từ question bank)\n- Options: allow late, max attempts, XP reward",
+      "metadata": {
+        "format": "markdown",
+        "section": "Teacher: `/admin/assignments/new`"
+      }
+    },
+    {
+      "id": "6e274cb82c1c28748c5d",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 15,
+      "content": "## Teacher: `/admin/assignments/[id]/grade/[submissionId]`\n- Student info header\n- Mỗi câu hỏi: nội dung + câu trả lời + input chấm điểm + comment\n- Tổng điểm auto-calculated\n- Pass/Fail toggle\n- Gửi kết quả",
+      "metadata": {
+        "format": "markdown",
+        "section": "Teacher: `/admin/assignments/[id]/grade/[submissionId]`"
+      }
+    },
+    {
+      "id": "595386848160c0246a8a",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 16,
+      "content": "## Student: `/home/student/assignments`\n- Tabs: pending / submitted / graded\n- Deadline countdown badge\n- Weekly stats bar\n- Thẻ danh ngôn học tập lấy ngẫu nhiên từ bộ 200 câu của 20 triết gia",
+      "metadata": {
+        "format": "markdown",
+        "section": "Student: `/home/student/assignments`"
+      }
+    },
+    {
+      "id": "a75f336934942654cc9a",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 17,
+      "content": "## Student: `/home/student/assignments/[id]`\n- Assignment description + attached images\n- Questions list\n- Rich text editor cho textContent\n- File/video upload\n- Draft auto-save indicator\n- Submit button (disabled nếu deadline passed + not allowLate)",
+      "metadata": {
+        "format": "markdown",
+        "section": "Student: `/home/student/assignments/[id]`"
+      }
+    },
+    {
+      "id": "50223ed68a11c2238cea",
+      "documentId": "a77550362a9a14b6",
+      "title": "Assignments & Grading",
+      "source": "docs/features/assignments.md",
+      "chunkIndex": 18,
+      "content": "## XP Rewards\n\n| Sự kiện | XP |\n|---|---|\n| Nộp bài | 30 |\n| Đạt điểm tuyệt đối (bonus) | 20 |",
+      "metadata": {
+        "format": "markdown",
+        "section": "XP Rewards"
+      }
+    },
+    {
+      "id": "13f076665242145e6997",
+      "documentId": "6da9da5ad84deea1",
+      "title": "Authentication System",
+      "source": "docs/features/authentication.md",
+      "chunkIndex": 0,
+      "content": "## Overview\n\nAuth uses **Auth.js / NextAuth v5** with the **Credentials** provider. User identity,\npassword hashes, role, and enabled/disabled state live in the `users` table.\nEach new login is tracked in `user_login_sessions` so teachers can audit and revoke access.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Overview"
+      }
+    },
+    {
+      "id": "73deb42a64e072ddbf43",
+      "documentId": "6da9da5ad84deea1",
+      "title": "Authentication System",
+      "source": "docs/features/authentication.md",
+      "chunkIndex": 1,
+      "content": "## Data Model\n\n`User` contains:\n\n- `email` unique login identifier.\n- `passwordHash` bcrypt hash. `null` means the account cannot log in until a teacher resets the password.\n- `enabled` controls account access.\n- `role` is `student` or `teacher`.\n- `passwordMustChange` records whether the current password was generated as a temporary password.\n\n`UserLoginSession` contains:\n\n- `loginAt`, `lastSeenAt`, and `expiresAt` for the session timeline.\n- `lastHeartbeatAt` and `lastInteractionAt` for near-real-time student presence.\n- `currentPath` and `currentArea` for the current student workspace without query strings or form data.\n- `logoutAt` when the user explicitly logs out.\n- `revokedAt` and `revokeReason` when a teacher terminates access.\n- `ipAddress` and a capped `userAgent` captured from the login request.\n\n`UserSessionActivity` stores a compact navigation history:\n\n- one row per contiguous visit to a path, linked to both user and login session;\n- `path` without query string or fragment and a server-generated Vietnamese `area` label;\n- `startedAt` / `lastSeenAt` for estimated dwell time;\n- `heartbeatCount` and `interactionCount` as coarse activity signals, never typed content or form values.\n\nA session is active only while it has not been logged out or revoked and has not expired.\nClosing a browser cannot be observed reliably, so `lastSeenAt` is the authoritative last-activity\nsignal and is updated at most once every five minutes.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Data Model"
+      }
+    },
+    {
+      "id": "f6800cd48cc1cf0adf50",
+      "documentId": "6da9da5ad84deea1",
+      "title": "Authentication System",
+      "source": "docs/features/authentication.md",
+      "chunkIndex": 2,
+      "content": "## Student Presence\n\nThe authenticated student and admin layouts mount a client activity tracker. While the tab is visible, it sends a heartbeat\nimmediately after navigation and every 60 seconds. Pointer, keyboard, and scroll activity only set a\nlocal interaction flag; the next heartbeat records the server receive time and never sends typed\ncontent. Hidden tabs do not continue sending heartbeats.\n\n`POST /api/activity/heartbeat` authenticates the user, binds the update to the current\n`loginSessionId`, accepts only paths allowed for that role (`/home/student`, `/admin`, or\n`/home/teacher`), and maps the path to a safe Vietnamese activity label on the server. The legacy\nstudent endpoint remains compatible. A heartbeat on the same path extends the current activity row;\nchanging paths creates a new history row, keeping storage proportional to navigation rather than time.\nReturning to the same path after more than 10 minutes also creates a new row, so an inactive browser\ngap is never counted as continuous usage.\n\nAdmin presence states are derived as follows:\n\n- **Online:** valid login session, heartbeat within 2 minutes, interaction within 5 minutes.\n- **Idle:** valid login session and heartbeat within 2 minutes, but no interaction within 5 minutes.\n- **Offline:** valid login session without a heartbeat in the last 2 minutes.\n- Ended sessions are not considered online even if their last heartbeat is recent.\n\nPresence is operational visibility rather than a security signal. `lastSeenAt` and the login-session\nvalidity checks remain authoritative for authentication and revocation.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Student Presence"
+      }
+    },
+    {
+      "id": "5e2923822ca27a1b8724",
+      "documentId": "6da9da5ad84deea1",
+      "title": "Authentication System",
+      "source": "docs/features/authentication.md",
+      "chunkIndex": 3,
+      "content": "## Login Flow\n\n1. `/login` posts email/password through Auth.js credentials sign-in.\n2. `src/auth.ts` finds `User` by email.\n3. Auth rejects disabled accounts and accounts without `passwordHash`.\n4. Auth compares the password with bcrypt.\n5. Auth creates a `UserLoginSession` with a 30-day expiry and stores only its ID in the encrypted JWT.\n6. Each authenticated session check validates that row and updates `lastSeenAt` when needed.\n7. JWT/session exposes `session.user.id`, `session.user.role`, `session.user.email`, and `session.user.name`.\n\nJWTs created before session tracking was deployed remain compatible but are not represented in the\nsession table. They become fully tracked after the user signs in again.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Login Flow"
+      }
+    },
+    {
+      "id": "bced321d39826d9a7a73",
+      "documentId": "6da9da5ad84deea1",
+      "title": "Authentication System",
+      "source": "docs/features/authentication.md",
+      "chunkIndex": 4,
+      "content": "## Server-Side Auth Check\n\n```ts\nconst session = await auth();\nif (!session?.user?.id) {\n  return NextResponse.json({ error: \"Unauthorized\" }, { status: 401 });\n}\n\nconst dbUser = await prisma.user.findUnique({\n  where: { id: session.user.id },\n  select: { id: true },\n});\n```\n\nTeacher/admin routes must also check role:\n\n```ts\nif (session?.user?.role !== \"teacher\") {\n  return NextResponse.json({ error: \"Forbidden\" }, { status: 403 });\n}\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Server-Side Auth Check"
+      }
+    },
+    {
+      "id": "fa10296a5a56df5f474a",
+      "documentId": "6da9da5ad84deea1",
+      "title": "Authentication System",
+      "source": "docs/features/authentication.md",
+      "chunkIndex": 5,
+      "content": "## Account Management\n\nTeacher/admin users manage accounts in `/admin/accounts`.\n\n- Create account: inserts/updates `User`, hashes the provided or generated password.\n- Reset password: writes a new bcrypt hash and enables the account.\n- Disable account: sets `enabled = false`.\n- Role changes are stored directly on `User.role`.\n- Disabling an account or resetting/reissuing its password revokes all active sessions.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Account Management"
+      }
+    },
+    {
+      "id": "69894c469bb6498194a2",
+      "documentId": "6da9da5ad84deea1",
+      "title": "Authentication System",
+      "source": "docs/features/authentication.md",
+      "chunkIndex": 6,
+      "content": "Teachers manage presence and tracked sessions in `/admin/user-sessions`. The page refreshes every 30\nseconds, supports separate presence/session filters, and shows the current student area, latest\nheartbeat, login time, end/expiry time, device, IP, and session status. Summary cards distinguish\nonline users, users active today, valid sessions, and total sessions.\nEach tracked session has a **Lịch sử** action. It opens the selected user's latest 200 navigation\nvisits across all login sessions with area/path, start and last-seen timestamps, estimated duration,\ncoarse interaction/heartbeat counts, device, and IP. Existing sessions with a current path receive one\nneutral backfill point when the activity-history migration is applied; older navigation cannot be\nreconstructed.\nThe history groups visits into usage periods. Consecutive visits belong to the same period when the\nnext visit begins no more than 10 minutes after the previous visit was last seen. The period total is\nthe elapsed time from its first `startedAt` to its final `lastSeenAt`; a gap over 10 minutes starts a\nnew period. This is an estimate with heartbeat granularity, not billing-grade timekeeping.\nAccounts created before session tracking that do not have a `user_login_sessions` row are still\nshown with the status **Chưa có dữ liệu phiên**. Tracked rows are ordered by the most recent\nheartbeat/last-seen/login timestamp, with untracked accounts at the end.\nAll timestamps on this page are explicitly formatted in `Asia/Ho_Chi_Minh` (UTC+7), independent of\nthe browser or server timezone.\nThe current PostgreSQL columns use `timestamp without time zone` and contain Vietnam-local wall-clock\nvalues. Session read queries therefore apply `AT TIME ZONE 'Asia/Ho_Chi_Minh'` before Prisma/JSON\nserialization; otherwise Prisma would label the local value as UTC and the browser would add seven\nhours a second time.\nRevoking an active session blocks it on the user's next authenticated request.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Authentication System"
+      }
+    },
+    {
+      "id": "72e37544652e7822abc1",
+      "documentId": "6da9da5ad84deea1",
+      "title": "Authentication System",
+      "source": "docs/features/authentication.md",
+      "chunkIndex": 7,
+      "content": "## Student password change\n\nStudents can change their password in `/home/student/settings`. The form requires the current\npassword, a new password of 8–72 characters, and matching confirmation. `PATCH\n/api/profile/password` authenticates the request, requires a tracked login session, rate-limits failed\nor repeated attempts, verifies the current bcrypt hash, rejects reuse of the current password, and\nstores a bcrypt hash with cost 12. A successful change clears `passwordMustChange`, preserves the\ncurrent login session, and revokes every other valid login session for that account.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Student password change"
+      }
+    },
+    {
+      "id": "a2ee828616759d7de063",
+      "documentId": "6da9da5ad84deea1",
+      "title": "Authentication System",
+      "source": "docs/features/authentication.md",
+      "chunkIndex": 8,
+      "content": "## Environment Variables\n\n```env\nNEXTAUTH_URL=\"http://localhost:3000\"\nNEXTAUTH_SECRET=\"random-secret-string\"\nDATABASE_URL=\"postgresql://...\"\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Environment Variables"
+      }
+    },
+    {
+      "id": "3f142b5f7dee5b9e871c",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 0,
+      "content": "## Overview\n\nGiáo viên tạo và quản lý lớp học. Học sinh tham gia lớp qua mã 6 ký tự. Lịch hàng tuần + buổi học cụ thể.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Overview"
+      }
+    },
+    {
+      "id": "06309a6747d56b5f8060",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 1,
+      "content": "## Class\n```\nid, name, description, joinCode (unique 6-char),\nteacherId, courseId, scheduleNote,\nisActive, closedAt, createdAt, updatedAt\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Class"
+      }
+    },
+    {
+      "id": "8bfb98579bf99b7f24db",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 2,
+      "content": "## ClassMember\n```\nclassId, userId, joinedAt\nxpAtJoin, xpAtClose, classXp\n@@unique([classId, userId])\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "ClassMember"
+      }
+    },
+    {
+      "id": "2164180be7cb4e0e1b2a",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 3,
+      "content": "## ClassSchedule\n```\nid, classId, dayOfWeek (1=T2...7=CN),\nstartTime (\"08:00\"), endTime (\"10:00\"),\nlocation (String?), isOnline (Boolean)\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "ClassSchedule"
+      }
+    },
+    {
+      "id": "1c5da16ce22d93fbcb46",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 4,
+      "content": "## ClassSession\n```\nid, scheduleId, classId, date (specific DateTime),\nstartTime, endTime, location, isOnline,\nstatus (SCHEDULED | ONGOING | COMPLETED | CANCELLED),\ncancelReason, cancelledBy, makeupForSessionId\n```\n\nNgoại lệ lịch học dùng `ClassSession` thay vì sửa lịch tuần:\n\n- ngày nghỉ là một session `CANCELLED` tại ngày gốc;\n- ngày học bù là session `SCHEDULED` liên kết 1–1 qua `makeupForSessionId`;\n- ngày bù là tùy chọn; xoá ngày nghỉ sẽ xoá luôn ngày bù liên quan;\n- lịch tuần gốc vẫn giữ nguyên cho các tuần khác.",
+      "metadata": {
+        "format": "markdown",
+        "section": "ClassSession"
+      }
+    },
+    {
+      "id": "94c05371d8bee7ad45f9",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 5,
+      "content": "## ClassLesson\n```\nclassId, lessonId, completedAt, note\n@@unique([classId, lessonId])\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "ClassLesson"
+      }
+    },
+    {
+      "id": "d81208f672d8175388a5",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 6,
+      "content": "## ClassSupplementaryCourse\n```\nclassId, courseId, createdAt\n@@unique([classId, courseId])\n```\n\n`Class.courseId` tiếp tục là khoá học chính. `ClassSupplementaryCourse` cho phép một lớp gắn thêm nhiều khoá ở tab **Kiến thức bổ sung** mà không thay đổi hoặc mất tiến độ khoá chính.",
+      "metadata": {
+        "format": "markdown",
+        "section": "ClassSupplementaryCourse"
+      }
+    },
+    {
+      "id": "fea75e22ef7683ce00be",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 7,
+      "content": "## 1. Create Class\n**`POST /api/admin/classes`**\n```ts\nRequest: { name, description?, courseId?, scheduleNote? }\n// Auto-generate joinCode (6 random alphanumeric chars)\nResponse: { id, name, joinCode, ... }\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "1. Create Class"
+      }
+    },
+    {
+      "id": "db2c689fdfc41d48ad51",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 8,
+      "content": "## 2. Manage Members\n**`POST /api/admin/classes/[classId]/members`** — add student\n```ts\nRequest: { email: string }\n// Tìm user theo email → tạo ClassMember\n// Auto-create Submission (DRAFT) cho các existing CLASS assignments\n```\n\n**`DELETE /api/admin/classes/[classId]/members`**\n```ts\nRequest: { userId: string }\n// Xóa ClassMember\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "2. Manage Members"
+      }
+    },
+    {
+      "id": "40c3b56a222c04a15609",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 9,
+      "content": "## 3. Manage Schedules\n**`POST /api/admin/classes/[classId]/schedules`**\n```ts\nRequest: {\n  dayOfWeek: 1-7,\n  startTime: \"08:00\",\n  endTime: \"10:00\",\n  location?: string,\n  isOnline?: boolean\n}\n```\n\n**`PUT /api/admin/classes/[classId]/schedules/[scheduleId]`** — update\n**`DELETE /api/admin/classes/[classId]/schedules/[scheduleId]`** — delete\n\n**`POST /api/admin/classes/[classId]/schedule-exceptions`** — báo ngày nghỉ và ngày bù tùy chọn\n\n```ts\nRequest: {\n  scheduleId: string,\n  cancelledDate: \"YYYY-MM-DD\",\n  cancelReason?: string,\n  makeup?: {\n    date: \"YYYY-MM-DD\",\n    startTime: \"08:00\",\n    endTime: \"10:00\",\n    location?: string,\n    isOnline?: boolean\n  } | null\n}\n```\n\n**`DELETE /api/admin/classes/[classId]/schedule-exceptions/[sessionId]`** — gỡ ngày nghỉ và ngày bù",
+      "metadata": {
+        "format": "markdown",
+        "section": "3. Manage Schedules"
+      }
+    },
+    {
+      "id": "71b12dcaf30b4cab95df",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 10,
+      "content": "## 4. Class Lesson Timeline\n**`GET /api/admin/classes/[classId]/lessons`**\n```ts\nResponse: {\n  course: Course | null,\n  chapters: {\n    id, title,\n    lessons: {\n      id, title, completedAt, note, completionRate\n    }[]\n  }[]\n}\n// completionRate = % students đã hoàn thành\n```\n\n**`PUT /api/admin/classes/[classId]/lessons`**\n```ts\nRequest: { lessonId: string, completedAt?: Date, note?: string }\n// upsert ClassLesson → auto-seed vocabulary cho all class members\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "4. Class Lesson Timeline"
+      }
+    },
+    {
+      "id": "00d51cefeb5b89441202",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 11,
+      "content": "## 5. Class Detail\n**`GET /api/admin/classes/[classId]`**\n```ts\nResponse: {\n  class: Class,\n  members: { id, name, email, xp, level, streakDays, joinedAt }[],\n  schedules: ClassSchedule[],\n  assignments: Assignment[],\n  course: Course | null\n}\n```\n\n`GET /api/admin/classes/[classId]/lessons?courseId=...` trả timeline của một khoá bổ sung đã gắn với lớp. `PUT` dùng chung cho bài của khoá chính và khoá bổ sung.",
+      "metadata": {
+        "format": "markdown",
+        "section": "5. Class Detail"
+      }
+    },
+    {
+      "id": "a2ce80eaf16ddfaadd55",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 12,
+      "content": "## 4.1. Kiến thức bổ sung\n\n- `GET /api/admin/classes/[classId]/supplementary-courses` — danh sách khoá bổ sung.\n- `POST /api/admin/classes/[classId]/supplementary-courses` với `{ courseId }` — import/gắn một khoá có sẵn.\n- `DELETE /api/admin/classes/[classId]/supplementary-courses` với `{ courseId }` — gỡ khoá và các mốc `ClassLesson` của khoá đó khỏi lớp; không xoá tiến độ cá nhân hoặc dữ liệu ôn tập học sinh đã có.\n- Khi giáo viên đánh dấu bài đã dạy, bài được mở cho học sinh và từ vựng của bài được seed giống khoá chính. Flashcard và quiz cá nhân hoá tự động nhận phạm vi từ những bài đã mở này.",
+      "metadata": {
+        "format": "markdown",
+        "section": "4.1. Kiến thức bổ sung"
+      }
+    },
+    {
+      "id": "8e7b040b80b2fbdce1ae",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 13,
+      "content": "## 6. Close Class\n**`POST /api/admin/classes/[classId]/close`**\n\n- đặt `Class.isActive = false` và lưu `closedAt`;\n- chụp `User.xp` hiện tại vào `ClassMember.xpAtClose`;\n- khóa tham gia lớp và các thao tác sửa thành viên/lịch/tiến độ;\n- lớp vẫn xuất hiện trong admin để xem leaderboard đã chốt.\n\nLeaderboard lớp xếp theo `ClassMember.classXp`, đồng hạng nếu bằng XP. `addXP()` tăng bộ đếm này cho mọi lớp đang mở mà user đang tham gia; đóng lớp khiến điểm dừng tăng tự động.",
+      "metadata": {
+        "format": "markdown",
+        "section": "6. Close Class"
+      }
+    },
+    {
+      "id": "3c10c5f18320b3fe7981",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 14,
+      "content": "## 1. Preview Class (before joining)\n**`GET /api/classes/join?code=HSK2A`**\n```ts\nResponse: {\n  teacherName, schedule, studentCount, courseTitle?\n}\n// Public endpoint — không cần auth\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "1. Preview Class (before joining)"
+      }
+    },
+    {
+      "id": "da6d95b95ec1e373040e",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 15,
+      "content": "## 2. Join Class\n**`POST /api/classes/join`**\n```ts\nRequest: { joinCode: string }\n// Tạo ClassMember\n// Tạo DRAFT Submissions cho các existing CLASS assignments\n// Redirect → /home/student/courses hoặc /home/student/schedule\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "2. Join Class"
+      }
+    },
+    {
+      "id": "20796b5f188b506aa96e",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 16,
+      "content": "## 3. View Schedule\n**`GET /api/student/schedule`**\n```ts\nQuery: ?week=2026-04-07  (ISO date)\nResponse: {\n  weekDays: {\n    date: string, dayOfWeek: 1-7,\n    sessions: {\n      id, classId, className, teacherName,\n      startTime, endTime, location, isOnline,\n      status: \"TODAY\" | \"SCHEDULED\" | \"ONGOING\" | \"COMPLETED\"\n    }[]\n  }[]\n}\n```\n\n`week` được truyền dưới dạng ngày local `YYYY-MM-DD`, không dùng `toISOString()` để tránh lùi một ngày ở múi giờ Việt Nam. Backend cũng parse date-only theo local timezone trước khi dựng các ngày trong tuần; nhờ đó trạng thái hoàn thành và mapping ngày nghỉ không bị lệch ngày.\n\n**Status logic:**\n```ts\nconst now = new Date()\nconst sessionStart = new Date(`${date}T${startTime}`)\nconst sessionEnd = new Date(`${date}T${endTime}`)\n\nif (sessionStart <= now <= sessionEnd) status = \"ONGOING\"\nelse if (sessionEnd < now) status = \"COMPLETED\"\nelse if (date === today) status = \"TODAY\"\nelse status = \"SCHEDULED\"\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "3. View Schedule"
+      }
+    },
+    {
+      "id": "796ff42129e884cb86af",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 17,
+      "content": "## Teacher: Class List (`/admin/classes`)\n- Card per class: name, student count, join code, linked course\n- Filter trạng thái: đang hoạt động / đã đóng / tất cả; mặc định chỉ hiện lớp đang hoạt động\n- Create new class button\n- Toggle publish/unpublish\n- Delete (cascade: members, schedules, sessions)",
+      "metadata": {
+        "format": "markdown",
+        "section": "Teacher: Class List (`/admin/classes`)"
+      }
+    },
+    {
+      "id": "6942e793ff4eccc61c23",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 18,
+      "content": "## Teacher: Class Detail (`/admin/classes/[id]`)\n- **Members tab:** list, search, add by email, remove\n- **Schedule tab:** weekly slots, add/edit/delete\n- **Lessons tab:** course timeline, mark lesson complete\n- **Kiến thức bổ sung tab:** import nhiều khoá học có sẵn, xem timeline riêng và mở bài cho học sinh\n- **Assignments tab:** linked assignments\n- **Leaderboard tab:** toàn bộ thứ hạng theo XP kiếm được trong thời gian tham gia lớp",
+      "metadata": {
+        "format": "markdown",
+        "section": "Teacher: Class Detail (`/admin/classes/[id]`)"
+      }
+    },
+    {
+      "id": "f9f11d9be7759362c6c2",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 19,
+      "content": "## Student: Schedule (`/home/student/schedule`)\n- Week view: T2-T7 + CN\n- Day selector tabs\n- Session cards: class name, teacher, time, location/online\n- Status badge (TODAY/SCHEDULED/ONGOING/COMPLETED)\n- Ngày nghỉ hiển thị lý do và thông tin ngày bù nếu có; ngày bù có badge riêng và chỉ rõ buổi gốc.\n- \"Join online\" button (hiện link Zoom/Meet nếu `isOnline=true`)\n- Auto-refresh mỗi phút",
+      "metadata": {
+        "format": "markdown",
+        "section": "Student: Schedule (`/home/student/schedule`)"
+      }
+    },
+    {
+      "id": "def71ffb5e3b60fa7b76",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 20,
+      "content": "## Student: Class Join Flow\n- Input: mã 6 ký tự\n- Preview: thông tin lớp trước khi join\n- Confirm → tạo ClassMember",
+      "metadata": {
+        "format": "markdown",
+        "section": "Student: Class Join Flow"
+      }
+    },
+    {
+      "id": "a752a30cf69d79cb74ad",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 21,
+      "content": "## Student: HSK Leaderboard\n\n- Chọn cấp HSK cao nhất từ các lớp đang mở mà học viên đang tham gia.\n- Gom học viên của tất cả lớp đang mở có cùng cấp HSK, không phân biệt lớp hoặc khóa học cụ thể.\n- Xếp theo `ClassMember.classXp`; một học viên thuộc nhiều lớp cùng cấp chỉ xuất hiện một lần với `classXp` cao nhất để tránh cộng trùng.\n- Học viên thấy Top 3 đủ điều kiện cùng hạng/XP của chính mình; leaderboard riêng từng lớp phía giáo viên vẫn giữ nguyên.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Student: HSK Leaderboard"
+      }
+    },
+    {
+      "id": "c055c249afa96454de46",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 22,
+      "content": "## Join Code\n\n6 ký tự alphanumeric (A-Z, 0-9), unique, không phân biệt hoa thường.\nGenerated bằng:\n```ts\nconst joinCode = Math.random().toString(36).substring(2, 8).toUpperCase()\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Join Code"
+      }
+    },
+    {
+      "id": "775043971f955394af73",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 23,
+      "content": "## Class → Assignment Relationship\n\nKhi tạo CLASS assignment → auto-tạo DRAFT Submission cho mỗi ClassMember.\nKhi student join class → kiểm tra existing CLASS assignments → tạo DRAFT Submissions.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Class → Assignment Relationship"
+      }
+    },
+    {
+      "id": "2c75dbdd6cbf21b1b47e",
+      "documentId": "4a7f26fb2b51cb1a",
+      "title": "Classes & Schedule",
+      "source": "docs/features/classes.md",
+      "chunkIndex": 24,
+      "content": "## Supabase Storage\n\nCác bucket Supabase:\n- `lesson-images` — thumbnail bài học\n- `vocab-audio` — audio từ vựng (uploaded, not generated)\n- `audio_question` — audio câu hỏi listening",
+      "metadata": {
+        "format": "markdown",
+        "section": "Supabase Storage"
+      }
+    },
+    {
+      "id": "26956364402455da4764",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 0,
+      "content": "## Overview\n\nHệ thống khóa học HSK có cấu trúc: **Course → Chapter → Lesson**. Mỗi lesson chứa content blocks và vocabulary.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Overview"
+      }
+    },
+    {
+      "id": "9239f584e97c441eecdf",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 1,
+      "content": "## Course\n```\nid, title, description, hskLevel (HSK1-6),\nthumbnail, isPublished (Boolean), sortOrder\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Course"
+      }
+    },
+    {
+      "id": "d9615cdf619cb43357bc",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 2,
+      "content": "## Chapter\n```\nid, courseId, title, sortOrder\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Chapter"
+      }
+    },
+    {
+      "id": "d90fe4dc40078e8fd508",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 3,
+      "content": "## Lesson\n```\nid, chapterId, title, titleChinese, pinyin,\ncontent (Json?), durationMins (Int, default 15),\nsortOrder, isPublished, thumbnail\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Lesson"
+      }
+    },
+    {
+      "id": "1c26c0b639e5ad95bbfe",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 4,
+      "content": "## LessonVocabulary (join)\n```\nlessonId, vocabularyId, sortOrder\n```\n\nJoin này chứa mọi learning item của lesson, không chỉ từ đơn. `Vocabulary.contentType` phân biệt `WORD`, `PHRASE`, `SENTENCE`, `GRAMMAR`; nhờ vậy một nguồn dữ liệu duy nhất được dùng cho lesson, flashcard và quiz.",
+      "metadata": {
+        "format": "markdown",
+        "section": "LessonVocabulary (join)"
+      }
+    },
+    {
+      "id": "06f02d6b991f51c6e8f6",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 5,
+      "content": "## LessonProgress\n```\nuserId, lessonId, completed (Boolean),\ncompletedAt (DateTime?), lastViewedAt (DateTime)\n@@unique([userId, lessonId])\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "LessonProgress"
+      }
+    },
+    {
+      "id": "14edc595dfeb69f67c91",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 6,
+      "content": "## Content Block Format (Lesson.content)\n\n`Lesson.content` là JSON array của block objects:\n\n```ts\ntype Block =\n  | { type: \"GRAMMAR\";   text: string; }\n  | { type: \"DIALOGUE\";  text: string; pinyin: string; translation: string; }\n  | { type: \"HANVIET\";   text: string; hanViet: string; meaning: string; }\n  | { type: \"IMAGE\";     url: string; caption?: string; }\n  | { type: \"TEXT\";      text: string; }\n  | { type: \"VOCAB\";     items: { hanzi: string; pinyin: string; meaning: string }[]; }\n  | { type: \"AUDIO\";     url: string; transcript?: string; }\n  | { type: \"NOTE\";      text: string; }  // highlight box\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Content Block Format (Lesson.content)"
+      }
+    },
+    {
+      "id": "c2b085335a872548d2fe",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 7,
+      "content": "## Browse Courses\n**`GET /api/courses`**\n```ts\nResponse: {\n  items: CourseWithProgress[],  // isPublished=true, link hoặc public\n  // Với mỗi course: enrolled (bool), progress (%)\n}\n```\n- `?hsk=HSK2` filter\n- Include chapters + lessons count",
+      "metadata": {
+        "format": "markdown",
+        "section": "Browse Courses"
+      }
+    },
+    {
+      "id": "1a53f23d79c5917d00da",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 8,
+      "content": "## Course Detail\n**`GET /api/courses/[courseId]`**\n```ts\nResponse: {\n  course: Course,\n  chapters: {\n    id, title, sortOrder,\n    lessons: {\n      id, title, titleChinese, durationMins,\n      status: \"locked\" | \"available\" | \"in_progress\" | \"completed\"\n    }[]\n  }[],\n  stats: { total, completed, inProgress }\n}\n```\n\n**Lesson locking logic:**\n- Lesson đầu tiên trong chapter đầu tiên → always available\n- Next lesson → available if previous lesson is completed\n- Lesson có thể force unlock bởi teacher (ClassLesson)",
+      "metadata": {
+        "format": "markdown",
+        "section": "Course Detail"
+      }
+    },
+    {
+      "id": "982e1c0f52abe5e5b241",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 9,
+      "content": "## View Lesson\n**`GET /api/lessons/[lessonId]`**\n```ts\nResponse: {\n  lesson: Lesson,  // content blocks as JSON\n  vocabularies: Vocabulary[],\n  progress: LessonProgress | null,\n  prevLesson: { id, title } | null,\n  nextLesson: { id, title } | null\n}\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "View Lesson"
+      }
+    },
+    {
+      "id": "0758159546035643deab",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 10,
+      "content": "## Complete Lesson\n**`POST /api/lessons/[lessonId]/complete`**\n```ts\n// 1. Upsert LessonProgress (completed=true, completedAt=now)\nawait prisma.lessonProgress.upsert({\n  where: { userId_lessonId },\n  create: { userId, lessonId, completed: true, completedAt: now },\n  update: { completed: true, completedAt: now }\n})\n\n// 2. Seed vocabulary (upsert UserVocabulary, không overwrite SM-2 data)\nfor each vocab in lesson:\n  await prisma.userVocabulary.upsert({\n    where: { userId_vocabularyId },\n    create: {\n      userId, vocabularyId,\n      easeFactor: 2.5, interval: 1, nextReviewAt: now\n    }\n    // Note: skip update - không overwrite existing spaced repetition data\n  })\n\n// 3. XP\nawait addXP(prisma, userId, XP_REWARDS.LESSON_COMPLETE)  // +20 XP\n\n// 4. Check course completion\n// Nếu tất cả lessons completed → award XP_REWARDS.COURSE_COMPLETE\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Complete Lesson"
+      }
+    },
+    {
+      "id": "3ce03bd26a42d7532407",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 11,
+      "content": "## Update Progress (while viewing)\n**`PATCH /api/lessons/[lessonId]/progress`**\n```ts\n// Cập nhật lastViewedAt (để track \"in progress\")\nupsert LessonProgress { lastViewedAt: now }\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Update Progress (while viewing)"
+      }
+    },
+    {
+      "id": "a9f133a6d7053a34482b",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 12,
+      "content": "## Manage Courses\n**`GET /api/admin/courses`** — list all (published + draft)\n**`POST /api/admin/courses`** — create\n**`PUT /api/admin/courses/[courseId]`** — update\n**`DELETE /api/admin/courses/[courseId]`** — delete (cascade chapters + lessons)",
+      "metadata": {
+        "format": "markdown",
+        "section": "Manage Courses"
+      }
+    },
+    {
+      "id": "24304e3357e91375a4da",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 13,
+      "content": "## Manage Chapters\n**`POST /api/admin/courses/[courseId]/chapters`** — add chapter\n**`PUT /api/admin/chapters/[chapterId]`** — rename / reorder\n**`DELETE /api/admin/chapters/[chapterId]`** — delete (cascade lessons)",
+      "metadata": {
+        "format": "markdown",
+        "section": "Manage Chapters"
+      }
+    },
+    {
+      "id": "fb342e381af56f6f5380",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 14,
+      "content": "## Manage Lessons\n**`POST /api/admin/chapters/[chapterId]/lessons`** — add lesson\n**`GET/PUT/DELETE /api/admin/lessons/[lessonId]`** — CRUD",
+      "metadata": {
+        "format": "markdown",
+        "section": "Manage Lessons"
+      }
+    },
+    {
+      "id": "f6aabc79c06b209e837a",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 15,
+      "content": "## Assign Vocabulary to Lesson\n**`PUT /api/admin/lessons/[lessonId]`**\n```ts\nRequest: {\n  // lesson fields: title, titleChinese, pinyin, content (JSON), ...\n  vocabularies: string[]  // array of vocabularyIds (sorted)\n}\n```\n- Xóa LessonVocabulary cũ\n- Tạo mới theo sortOrder",
+      "metadata": {
+        "format": "markdown",
+        "section": "Assign Vocabulary to Lesson"
+      }
+    },
+    {
+      "id": "1b98e85c06ba750d37ee",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 16,
+      "content": "## Student: Course Browser (`/home/student/courses`)\n- Grid card: HSK level badge, title, thumbnail, progress bar\n- Filter by HSK level\n- Lock overlay nếu chưa enrolled",
+      "metadata": {
+        "format": "markdown",
+        "section": "Student: Course Browser (`/home/student/courses`)"
+      }
+    },
+    {
+      "id": "3287ab1ff1a2247aab61",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 17,
+      "content": "## Student: Course Detail (`/home/student/courses/[id]`)\n- Chapter accordion (expand/collapse)\n- Lesson rows: status icon (lock/complete/play), title, duration\n- Stats: X/Y lessons completed",
+      "metadata": {
+        "format": "markdown",
+        "section": "Student: Course Detail (`/home/student/courses/[id]`)"
+      }
+    },
+    {
+      "id": "983f480cea9b2d8f43c6",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 18,
+      "content": "## Student: Lesson Viewer (`/home/student/lessons/[id]`)\n- **Focus mode:** ẩn sidebar/topbar (full-screen)\n- Block renderer: hiển thị từng block theo type\n- Learning item cards: từ/cụm/câu/ngữ pháp, flip card (nội dung → nghĩa/cách dùng) + TTS + pinyin\n- Complete button: gọi `POST /api/lessons/[id]/complete`\n- Prev/Next navigation\n- Thẻ từ loại `WORD` có “Luyện viết Hán tự”: tách từ nhiều chữ thành từng ký tự, kiểm tra thứ tự/hướng/vị trí nét, gợi ý sau 2 lần sai và dùng dữ liệu nét được phục vụ nội bộ qua API có xác thực.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Student: Lesson Viewer (`/home/student/lessons/[id]`)"
+      }
+    },
+    {
+      "id": "1ef0797709d77a30a574",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 19,
+      "content": "## Admin: Course Editor (`/admin/content/courses/[id]/edit`)\n- Course title, description, thumbnail, HSK level\n- Chapter list: add / rename / reorder / delete\n- Lesson list: add / edit / reorder / delete\n- Publish/unpublish toggle",
+      "metadata": {
+        "format": "markdown",
+        "section": "Admin: Course Editor (`/admin/content/courses/[id]/edit`)"
+      }
+    },
+    {
+      "id": "a14065e1c272da694f04",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 20,
+      "content": "## Admin: Lesson Editor (`/admin/content/courses/[id]/lessons/[id]/edit`)\n- Title, titleChinese, pinyin\n- Duration (minutes)\n- **Block editor:** drag-drop blocks, add/remove blocks\n- **Vocabulary selector:** search + add from vocabulary bank\n- Preview button",
+      "metadata": {
+        "format": "markdown",
+        "section": "Admin: Lesson Editor (`/admin/content/courses/[id]/lessons/[id]/edit`)"
+      }
+    },
+    {
+      "id": "5c769e40e45853ced3cf",
+      "documentId": "e6664da8c058a7c4",
+      "title": "Courses & Lessons",
+      "source": "docs/features/courses-lessons.md",
+      "chunkIndex": 21,
+      "content": "## Class Lesson Tracking\n\nKhi teacher đánh dấu lesson đã dạy cho lớp:\n**`PUT /api/admin/classes/[classId]/lessons`**\n```ts\nRequest: { lessonId: string, completedAt?: Date, note?: string }\n// upsert ClassLesson\n// seed UserVocabulary cho TẤT CẢ class members\n```\n→ Tự động unlock lesson cho các student trong lớp đó.\n\nLớp có thể có thêm nhiều khoá qua `ClassSupplementaryCourse`. Các API danh sách khoá, chi tiết khoá, xem/hoàn thành bài và cập nhật tiến độ coi khoá bổ sung như khoá chính: chỉ thành viên lớp đang hoạt động được truy cập và chỉ bài có `ClassLesson.completedAt` mới được mở.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Class Lesson Tracking"
+      }
+    },
+    {
+      "id": "c1a9bb236f108ffc1000",
+      "documentId": "167aa6c63088a0d8",
+      "title": "Flashcard Session Refactor",
+      "source": "docs/features/flashcard-session-refactor.md",
+      "chunkIndex": 0,
+      "content": "## Product Goal\n\nLàm flashcard phản ánh chất lượng ghi nhớ thật, thay vì chỉ đo việc user có đi hết queue hay không.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Product Goal"
+      }
+    },
+    {
+      "id": "89baeacbf5e37a5c8b54",
+      "documentId": "167aa6c63088a0d8",
+      "title": "Flashcard Session Refactor",
+      "source": "docs/features/flashcard-session-refactor.md",
+      "chunkIndex": 1,
+      "content": "## Canonical States\n\n- `introduced`: từ đã được giới thiệu trong lesson nhưng chưa bắt đầu review bằng flashcard\n- `new`: từ sẵn sàng cho phiên học đầu tiên\n- `overdue`: từ đã vào SRS và đang đến hạn ôn\n- `oneDay`, `twoThreeDays`, `oneWeek`, `oneMonth`: các mốc trí nhớ sau khi đã review",
+      "metadata": {
+        "format": "markdown",
+        "section": "Canonical States"
+      }
+    },
+    {
+      "id": "3164803c4932de7187ae",
+      "documentId": "167aa6c63088a0d8",
+      "title": "Flashcard Session Refactor",
+      "source": "docs/features/flashcard-session-refactor.md",
+      "chunkIndex": 2,
+      "content": "## Data Semantics\n\n- `UserVocabulary` record có `timesCorrect = 0` và `timesWrong = 0` được hiểu là:\n  - từ đã được giới thiệu\n  - chưa bắt đầu review thật sự\n  - vẫn phải hiển thị là `new`\n- Lesson completion được phép seed `UserVocabulary`, nhưng seed này không được tự biến từ thành `overdue`.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Data Semantics"
+      }
+    },
+    {
+      "id": "208953163cd20233f0e9",
+      "documentId": "167aa6c63088a0d8",
+      "title": "Flashcard Session Refactor",
+      "source": "docs/features/flashcard-session-refactor.md",
+      "chunkIndex": 3,
+      "content": "## Session Rules\n\n- Session total = số từ unique trong queue ban đầu sau khi đã filter theo `tier`\n- Nếu user bấm `again`:\n  - từ bị đẩy về cuối queue\n  - result phải ghi nhận đây là một từ yếu trong phiên\n- Nếu user bấm `hard`, `good`, hoặc `easy`:\n  - từ được hoàn tất cho phiên hiện tại",
+      "metadata": {
+        "format": "markdown",
+        "section": "Session Rules"
+      }
+    },
+    {
+      "id": "6a59ba8bdbf878bf30ad",
+      "documentId": "167aa6c63088a0d8",
+      "title": "Flashcard Session Refactor",
+      "source": "docs/features/flashcard-session-refactor.md",
+      "chunkIndex": 4,
+      "content": "## Result Rules\n\n- `accuracy` = số từ đúng ngay lần đầu / session total\n- `retriedCount` = số từ từng bị `again` ít nhất một lần\n- wrong words list chỉ chứa từ unique, không duplicate\n- XP:\n  - `5 XP` cho mỗi từ hoàn tất\n  - `+2 XP` bonus cho mỗi từ đúng ngay lần đầu",
+      "metadata": {
+        "format": "markdown",
+        "section": "Result Rules"
+      }
+    },
+    {
+      "id": "b6646ac4586da74fc93c",
+      "documentId": "167aa6c63088a0d8",
+      "title": "Flashcard Session Refactor",
+      "source": "docs/features/flashcard-session-refactor.md",
+      "chunkIndex": 5,
+      "content": "## Dashboard Rules\n\n- `masteryPercentage` chỉ tính level 4 + level 5\n- `totalLearned` = số từ đã thực sự review ít nhất một lần\n- homepage/library phải tách rõ:\n  - từ đến hạn\n  - từ mới sẵn sàng học\n  - mastery dài hạn",
+      "metadata": {
+        "format": "markdown",
+        "section": "Dashboard Rules"
+      }
+    },
+    {
+      "id": "c0ce0596849ab614bc74",
+      "documentId": "167aa6c63088a0d8",
+      "title": "Flashcard Session Refactor",
+      "source": "docs/features/flashcard-session-refactor.md",
+      "chunkIndex": 6,
+      "content": "## API Rules\n\n- `POST /api/student/flashcard` chỉ được update vocab thuộc eligible scope của student\n- `GET /api/student/flashcard`, `GET /api/student/flashcard/stats`, và dashboard focus phải dùng cùng eligibility rule",
+      "metadata": {
+        "format": "markdown",
+        "section": "API Rules"
+      }
+    },
+    {
+      "id": "36a2ce12d7217a370237",
+      "documentId": "3139a9151ec0235a",
+      "title": "Flashcard & Spaced Repetition (SM-2)",
+      "source": "docs/features/flashcard.md",
+      "chunkIndex": 0,
+      "content": "## Overview\n\nHệ thống flashcard dùng thuật toán **SM-2** (SuperMemo 2) để lập lịch ôn từ vựng tối ưu theo khoảng cách thời gian.\n\nTrong phiên flashcard, learning item loại `WORD` có nút **Luyện viết Hán tự**. Học sinh luyện lần lượt từng ký tự bằng touch, stylus hoặc chuột; hệ thống kiểm tra thứ tự, hướng và vị trí nét, đồng thời cung cấp animation và gợi ý khi viết sai nhiều lần.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Overview"
+      }
+    },
+    {
+      "id": "5de8dec62b58deb51e4b",
+      "documentId": "3139a9151ec0235a",
+      "title": "Flashcard & Spaced Repetition (SM-2)",
+      "source": "docs/features/flashcard.md",
+      "chunkIndex": 1,
+      "content": "## Vocabulary\nTừ vựng gốc HSK:\n```\nhanzi, pinyin, hanViet, meaningVi, exampleSentence, audioUrl, imageUrls, hskLevel, contentType, wordType\n```\n\n`contentType` gồm `WORD`, `PHRASE`, `SENTENCE`, `GRAMMAR`. Tất cả loại đều dùng chung SM-2; câu/ngữ pháp được xuống dòng và hiển thị cỡ chữ phù hợp trên card.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Vocabulary"
+      }
+    },
+    {
+      "id": "24f7ac8925e3845941f3",
+      "documentId": "3139a9151ec0235a",
+      "title": "Flashcard & Spaced Repetition (SM-2)",
+      "source": "docs/features/flashcard.md",
+      "chunkIndex": 2,
+      "content": "## UserVocabulary\nBản ghi spaced repetition cho mỗi user ↔ từ:\n```\nuserId, vocabularyId, timesCorrect, timesWrong,\neaseFactor (Float, default 2.5),   ← độ khó mới nhớ\ninterval (Int, default 1),          ← số ngày đến lần ôn tiếp\nnextReviewAt (DateTime),             ← khi nào cần ôn\nlastSeenAt (DateTime)\n```\n\nQuy ước hiện tại:\n- Record có `timesCorrect = 0` và `timesWrong = 0` được xem là từ đã được giới thiệu nhưng chưa bắt đầu review.\n- Những từ này vẫn thuộc nhóm `Từ mới`, dù đã có `UserVocabulary`.",
+      "metadata": {
+        "format": "markdown",
+        "section": "UserVocabulary"
+      }
+    },
+    {
+      "id": "bce6af22fda179560deb",
+      "documentId": "3139a9151ec0235a",
+      "title": "Flashcard & Spaced Repetition (SM-2)",
+      "source": "docs/features/flashcard.md",
+      "chunkIndex": 3,
+      "content": "## Memory Levels (6 cấp độ)\n\n| Level | Label | Điều kiện | Màu |\n|---|---|---|---|\n| 0 | Từ mới | Chưa có `UserVocabulary` | gray |\n| 1 | Đến hạn | `nextReviewAt <= now` hoặc `interval == 0` sau khi đã review | red |\n| 2 | 1 ngày | `interval == 1` | orange |\n| 3 | 2-3 ngày | `interval in [2, 3]` | amber |\n| 4 | 1 tuần | `interval in [4, 7]` | green |\n| 5 | 1 tháng+ | `interval >= 8` | blue |",
+      "metadata": {
+        "format": "markdown",
+        "section": "Memory Levels (6 cấp độ)"
+      }
+    },
+    {
+      "id": "2e86e90c867253fd8cf1",
+      "documentId": "3139a9151ec0235a",
+      "title": "Flashcard & Spaced Repetition (SM-2)",
+      "source": "docs/features/flashcard.md",
+      "chunkIndex": 4,
+      "content": "## SM-2 Algorithm\n\nMỗi lần student đánh giá flashcard (đúng/sai):\n\n```ts\nif (correct) {\n  interval   = interval === 1 ? 3 : Math.round(interval * easeFactor)\n  easeFactor = Math.max(1.3, easeFactor + 0.1)\n} else {\n  interval   = 1\n  easeFactor = Math.max(1.3, easeFactor - 0.2)\n}\ninterval = Math.min(interval, 30)\nnextReviewAt = now + interval * 86400000\n```\n\n**Giải thích:**\n- Đúng: nhân khoảng cách với easeFactor (mỗi lần nhớ tăng 0.1)\n- Sai: reset về 1 ngày, ease giảm 0.2\n- Khoảng ôn tối đa là 30 ngày; mọi rating và phép tính ngày ôn đều áp dụng mức trần này\n- easeFactor luôn ≥ 1.3 (không xuống quá thấp)",
+      "metadata": {
+        "format": "markdown",
+        "section": "SM-2 Algorithm"
+      }
+    },
+    {
+      "id": "1481ad2be7d26649abb3",
+      "documentId": "3139a9151ec0235a",
+      "title": "Flashcard & Spaced Repetition (SM-2)",
+      "source": "docs/features/flashcard.md",
+      "chunkIndex": 5,
+      "content": "## `GET /api/student/flashcard`\nLấy danh sách từ cho một phiên flashcard (filter `?hsk=HSK1`).\n\nQuy tắc phiên học:\n- Từ đã có `UserVocabulary` luôn được phép ôn lại, kể cả chưa đến hạn.\n- Từ chưa từng luyện được tách bucket `new`.\n- Mỗi phiên chỉ thêm tối đa 20 từ mới để tránh đẩy toàn bộ backlog vào một lần học.\n- Phiên `mode=reinforce` (\"Ôn tự do để củng cố\") chỉ lấy tối đa 30 từ đã review, ưu tiên `nextReviewAt` gần nhất; không trộn thêm từ mới.\n\n```ts\nResponse: {\n  words: VocabularyWithUserRecord[], // review words + max 20 new words\n  reviewWords: number,\n  newWordsAvailable: number,\n  newWordsIncluded: number,\n  newWordsPerSession: 20,\n  levels: MemoryLevelSummary[],\n}\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "`GET /api/student/flashcard`"
+      }
+    },
+    {
+      "id": "d13c40e4af146c5b24b7",
+      "documentId": "3139a9151ec0235a",
+      "title": "Flashcard & Spaced Repetition (SM-2)",
+      "source": "docs/features/flashcard.md",
+      "chunkIndex": 6,
+      "content": "## `POST /api/student/flashcard`\nCập nhật SM-2 sau khi đánh giá:\n\n```ts\nRequest: { vocabId: string, correct: boolean }\nResponse: { interval: number, nextReviewAt: string, easeFactor: number }\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "`POST /api/student/flashcard`"
+      }
+    },
+    {
+      "id": "4abc3d87eb2b6a30f5ba",
+      "documentId": "3139a9151ec0235a",
+      "title": "Flashcard & Spaced Repetition (SM-2)",
+      "source": "docs/features/flashcard.md",
+      "chunkIndex": 7,
+      "content": "## `GET /api/student/flashcard/stats`\nThống kê flashcard:\n\n```ts\nResponse: {\n  byLevel: { level: 0-5, count: number, label: string, color: string }[],\n  byHsk: { hskLevel: string, learned: number, total: number }[],\n  totalLearned: number,\n  newWords: number,\n  masteryPercentage: number,  // từ đã đạt level 4+\n}\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "`GET /api/student/flashcard/stats`"
+      }
+    },
+    {
+      "id": "005bd62865c6da371c73",
+      "documentId": "3139a9151ec0235a",
+      "title": "Flashcard & Spaced Repetition (SM-2)",
+      "source": "docs/features/flashcard.md",
+      "chunkIndex": 8,
+      "content": "## Library Page (`/home/student/flashcard`)\n- Daily task card (số từ cần ôn hôm nay)\n- Memory bar chart 6 levels\n- HSK breakdown (mỗi cấp bao nhiêu từ đã học/tổng)\n- Nút \"Học\" để bắt đầu session",
+      "metadata": {
+        "format": "markdown",
+        "section": "Library Page (`/home/student/flashcard`)"
+      }
+    },
+    {
+      "id": "1220cb6b389e15f7026b",
+      "documentId": "3139a9151ec0235a",
+      "title": "Flashcard & Spaced Repetition (SM-2)",
+      "source": "docs/features/flashcard.md",
+      "chunkIndex": 9,
+      "content": "## Active Session (`/home/student/flashcard/[hskLevel]`)\n- 3D flip card (Space để lật)\n- Hiển thị ảnh minh hoạ đầu tiên ở mặt trước khi từ vựng có `imageUrls`\n- Chữ Hán trên mặt trước dùng cỡ `text-3xl`; pinyin mặc định ẩn và có nút để người học hiện/ẩn theo nhu cầu\n- Badge cho biết item là từ, cụm từ, câu hay ngữ pháp; câu/ngữ pháp dài tự xuống dòng thay vì bị cắt\n- 4 nút đánh giá: Sai (←) / Khó / Đúng / Dễ (→)\n- Progress bar theo số từ unique đã hoàn tất trong session\n- Kết quả:\n  - accuracy theo lần trả lời đầu tiên\n  - số từ phải làm lại\n  - XP earned\n  - weak words list unique",
+      "metadata": {
+        "format": "markdown",
+        "section": "Active Session (`/home/student/flashcard/[hskLevel]`)"
+      }
+    },
+    {
+      "id": "e492023c96d5da422ba7",
+      "documentId": "3139a9151ec0235a",
+      "title": "Flashcard & Spaced Repetition (SM-2)",
+      "source": "docs/features/flashcard.md",
+      "chunkIndex": 10,
+      "content": "## Seed Vocabulary (Lesson Complete)\n\nKhi student hoàn thành lesson → `POST /api/lessons/[id]/complete`:\n→ Upsert `UserVocabulary` cho mỗi từ trong bài ở trạng thái `introduced` (chưa bắt đầu review).\n→ Không ghi đè spaced repetition đã có.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Seed Vocabulary (Lesson Complete)"
+      }
+    },
+    {
+      "id": "c8f18a78bf06acdad68e",
+      "documentId": "3139a9151ec0235a",
+      "title": "Flashcard & Spaced Repetition (SM-2)",
+      "source": "docs/features/flashcard.md",
+      "chunkIndex": 11,
+      "content": "## TTS\n\nMỗi từ có `audioUrl` (đã generate sẵn). Card hiển thị nút phát âm. Khi audio đang phát, icon loa pulse và có vòng sóng lan ra để người học nhận biết trạng thái phát; bấm lần nữa để dừng.",
+      "metadata": {
+        "format": "markdown",
+        "section": "TTS"
+      }
+    },
+    {
+      "id": "7cee761dbe8a93748f5b",
+      "documentId": "896852624ad666f9",
+      "title": "XP & Gamification System",
+      "source": "docs/features/gamification.md",
+      "chunkIndex": 0,
+      "content": "## Overview\n\nHệ thống điểm thưởng và cấp bậc khuyến khích học sinh học tập đều đặn.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Overview"
+      }
+    },
+    {
+      "id": "acea45765c54be2161f0",
+      "documentId": "896852624ad666f9",
+      "title": "XP & Gamification System",
+      "source": "docs/features/gamification.md",
+      "chunkIndex": 1,
+      "content": "## XP Rewards\n\n```ts\nXP_REWARDS = {\n  LESSON_COMPLETE:     3,   // hoàn thành 1 bài học\n  FLASHCARD_REVIEW:    1,   // trả lời đúng flashcard\n  QUIZ_CORRECT:        1,   // mỗi đáp án đúng trong quiz\n  QUIZ_STREAK_BONUS:   2,   // khi streak câu trả lời ≥ 5\n  ASSIGNMENT_SUBMIT:   5,   // bài tập được chấm đạt\n  COURSE_COMPLETE:    12,   // hoàn thành 1 khóa học\n}\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "XP Rewards"
+      }
+    },
+    {
+      "id": "860d2f5054bf7117f820",
+      "documentId": "896852624ad666f9",
+      "title": "XP & Gamification System",
+      "source": "docs/features/gamification.md",
+      "chunkIndex": 2,
+      "content": "## Levels\n\n| Level | Tên | XP tối thiểu | Icon | Màu |\n|---|---|---|---|---|\n| 0 | Học sinh mới | 0 | seedling | gray |\n| 1 | Đồng | 300 | bronze-medal | amber |\n| 2 | Bạc | 1,000 | silver-medal | slate |\n| 3 | Vàng | 3,000 | gold-medal | yellow |\n| 4 | Bạch Kim | 7,500 | platinum | cyan |\n| 5 | Kim Cương | 15,000 | diamond | purple |\n\n`getLevelFromXP(xp)` trả về:\n```ts\n{\n  current: { name, min, color },\n  next: { name, min, color } | null,\n  progress: number  // 0-100 (phần trăm tiến độ đến level tiếp)\n}\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Levels"
+      }
+    },
+    {
+      "id": "7d5c7e6d96bd4254596f",
+      "documentId": "896852624ad666f9",
+      "title": "XP & Gamification System",
+      "source": "docs/features/gamification.md",
+      "chunkIndex": 3,
+      "content": "## Data Model\n```\nUser.streakDays    Int       ← số ngày liên tiếp\nUser.maxStreak     Int       ← kỷ lục streak\nUser.lastStudyDate DateTime  ← ngày học cuối\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Data Model"
+      }
+    },
+    {
+      "id": "8b29602e690a24164389",
+      "documentId": "896852624ad666f9",
+      "title": "XP & Gamification System",
+      "source": "docs/features/gamification.md",
+      "chunkIndex": 4,
+      "content": "## Update Logic (`updateStreak(prisma, userId)`)\n```ts\ntoday = date(today)\nyesterday = today - 1 day\nlastStudy = date(user.lastStudyDate)\n\nif (!lastStudy || lastStudy < yesterday):\n  // Bỏ qua ≥1 ngày → reset\n  newStreak = 1\nelif lastStudy === yesterday:\n  // Học đúng hôm qua → tăng streak\n  newStreak = user.streakDays + 1\nelse:\n  // lastStudy === today → không thay đổi (tránh spam)\n```\n\nSau đó:\n```ts\nupdate user: {\n  streakDays: newStreak,\n  maxStreak: Math.max(newStreak, user.maxStreak),\n  lastStudyDate: today\n}\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Update Logic (`updateStreak(prisma, userId)`)"
+      }
+    },
+    {
+      "id": "1eb2ffede3c5ecb656a9",
+      "documentId": "896852624ad666f9",
+      "title": "XP & Gamification System",
+      "source": "docs/features/gamification.md",
+      "chunkIndex": 5,
+      "content": "## Daily XP (`addXP(prisma, userId, amount)`)\n- `User.xp += amount`\n- `User.level` = current level name (recalculated from XP)\n- `DailyActivity.upsert({ userId, date: today })` → `xpEarned += amount`",
+      "metadata": {
+        "format": "markdown",
+        "section": "Daily XP (`addXP(prisma, userId, amount)`)"
+      }
+    },
+    {
+      "id": "edb8571c3f1bacdf056d",
+      "documentId": "896852624ad666f9",
+      "title": "XP & Gamification System",
+      "source": "docs/features/gamification.md",
+      "chunkIndex": 6,
+      "content": "## Daily Activity Tracking\n\nModel `DailyActivity`:\n```\nuserId, date (unique), xpEarned, wordsLearned, minutesStudied\n```\n\nDùng cho:\n- **Heatmap** trên dashboard (calendar view)\n- **Weekly stats** trong assignment list\n- **Analytics** trong admin dashboard",
+      "metadata": {
+        "format": "markdown",
+        "section": "Daily Activity Tracking"
+      }
+    },
+    {
+      "id": "3484e7eb3697c14fae97",
+      "documentId": "896852624ad666f9",
+      "title": "XP & Gamification System",
+      "source": "docs/features/gamification.md",
+      "chunkIndex": 7,
+      "content": "## Model\n```\nBadge:   id, name, description, iconUrl, condition:Json\nUserBadge: userId, badgeId, earnedAt\n```\n\n`condition` JSON format:\n```ts\n{ type: \"streak\", value: 7 }           // streak 7 ngày\n{ type: \"quiz_score\", value: 100 }    // đạt 100% quiz\n{ type: \"words_learned\", value: 100 } // học 100 từ\n{ type: \"lessons_completed\", value: 10 }\n```\n\nBadge awarding logic check trong các API:\n- `updateStreak()` → check streak badges\n- Quiz submit → check score badges\n- Lesson complete → check lesson count badges",
+      "metadata": {
+        "format": "markdown",
+        "section": "Model"
+      }
+    },
+    {
+      "id": "3f01697714fdebce1a07",
+      "documentId": "896852624ad666f9",
+      "title": "XP & Gamification System",
+      "source": "docs/features/gamification.md",
+      "chunkIndex": 8,
+      "content": "## XP Sources Summary\n\n| Nguồn | Sự kiện | XP |\n|---|---|---|\n| **Lesson** | Hoàn thành bài | 3 |\n| **Flashcard** | Trả lời đúng | 1 |\n| **Quiz** | Mỗi đáp án đúng | 1 |\n| **Quiz** | Streak ≥ 5 câu | 2 |\n| **Assignment** | Giáo viên chấm đạt lần đầu | 5 |\n| **Course** | Hoàn thành khóa | 12 |\n| **Daily** | Duy trì streak | Không cộng XP riêng |",
+      "metadata": {
+        "format": "markdown",
+        "section": "XP Sources Summary"
+      }
+    },
+    {
+      "id": "c951fc662225687ebdc3",
+      "documentId": "896852624ad666f9",
+      "title": "XP & Gamification System",
+      "source": "docs/features/gamification.md",
+      "chunkIndex": 9,
+      "content": "## Dashboard Display\n\nStudent dashboard hiển thị:\n- Progress bar XP đến level tiếp theo (%)\n- Current level badge + name\n- Streak flame icon + số ngày\n- Today's XP earned\n- Heatmap calendar (30 ngày gần nhất)\n- Weak words count (words có timesWrong > timesCorrect)\n\nHạng tổng xếp trên toàn bộ tài khoản student có `enabled = true`; học viên luôn thấy hạng của mình theo dạng `#hạng / tổng học viên`, kể cả khi có từ 100 XP trở xuống. Ngưỡng trên 100 XP chỉ áp dụng cho việc xuất hiện trong Top 3 công khai. Student đã bị disable không ảnh hưởng thứ hạng.\n\nLeaderboard lớp đọc bộ đếm độc lập `ClassMember.classXp`. Mỗi lần `addXP()` chạy, cùng số XP được cộng vào mọi membership thuộc lớp đang mở. Khi lớp đóng, membership không nhận thêm XP nên thứ hạng được chốt tự động; `xpAtJoin/xpAtClose` chỉ còn dùng làm dữ liệu audit.\n\nDashboard học viên chỉ hiển thị một leaderboard lớp theo cấp HSK cao nhất trong các lớp đang mở mà học viên đang tham gia. Leaderboard này gom học viên từ tất cả lớp đang mở cùng cấp HSK và xếp theo `ClassMember.classXp`. Một học viên thuộc nhiều lớp cùng cấp chỉ xuất hiện một lần; hệ thống dùng `classXp` cao nhất thay vì cộng các membership để tránh nhân đôi XP.\n\nHọc viên luôn thấy riêng hạng và `classXp` của mình trong leaderboard cấp HSK này. Phần Top 3 công khai vẫn giữ ngưỡng XP của leaderboard; người học dưới ngưỡng vẫn xem được số liệu cá nhân mà không làm lộ thêm thông tin của bạn học. Leaderboard từng lớp trong màn hình giáo viên không thay đổi.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Dashboard Display"
+      }
+    },
+    {
+      "id": "7c4060c203e6d8acbfd4",
+      "documentId": "896852624ad666f9",
+      "title": "XP & Gamification System",
+      "source": "docs/features/gamification.md",
+      "chunkIndex": 10,
+      "content": "## Library (`src/lib/xp.ts`)\n\n```ts\n// Lấy thông tin level\ngetLevelFromXP(xp: number): LevelInfo\n\n// Cộng XP + cập nhật daily activity + level\naddXP(prisma, userId, amount): Promise<number>\n\n// Cập nhật streak\nupdateStreak(prisma, userId): Promise<number>\n\n// Constants\nLEVELS: Level[]\nXP_REWARDS: Record<string, number>\n```",
+      "metadata": {
+        "format": "markdown",
+        "section": "Library (`src/lib/xp.ts`)"
+      }
+    },
+    {
+      "id": "fab9f7cc54285d012b5b",
+      "documentId": "c127e1d8dd531efc",
+      "title": "Luyện chữ Hán",
+      "source": "docs/features/hanzi-writing.md",
+      "chunkIndex": 0,
+      "content": "## Mục tiêu\n\nLuyện khả năng nhớ và viết Hán tự từ vốn từ học sinh đã luyện qua flashcard. Tính năng đứng sau \"Luyện đề\" trong menu học sinh.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Mục tiêu"
+      }
+    },
+    {
+      "id": "4f29a795ea22497f0cce",
+      "documentId": "c127e1d8dd531efc",
+      "title": "Luyện chữ Hán",
+      "source": "docs/features/hanzi-writing.md",
+      "chunkIndex": 1,
+      "content": "## Điều kiện chọn chữ\n\n- Chỉ dùng `Vocabulary.contentType = WORD`.\n- Chỉ dùng bản ghi `UserVocabulary` của chính học sinh đã được luyện qua flashcard (`timesCorrect > 0` hoặc `timesWrong > 0`).\n- Mỗi phiên lấy ngẫu nhiên tối đa 20 mục từ.\n- Một từ nhiều Hán tự được giữ thành một mục; học sinh phải viết lần lượt đủ mọi Hán tự theo đúng thứ tự của từ.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Điều kiện chọn chữ"
+      }
+    },
+    {
+      "id": "fad16ded62821b22f699",
+      "documentId": "c127e1d8dd531efc",
+      "title": "Luyện chữ Hán",
+      "source": "docs/features/hanzi-writing.md",
+      "chunkIndex": 2,
+      "content": "## Luồng học\n\n1. Học sinh mở `/home/student/hanzi-writing`; chỉ sau khi bấm **Bắt đầu**, hệ thống mới tạo và hiển thị phiên viết.\n2. Màn hình chỉ hiện nghĩa, pinyin và ô viết trống; Hanzi Writer chạy với `showCharacter: false` và `showOutline: false` nên không hiện shadow/outline/chữ mẫu.\n3. Học sinh viết bằng cùng engine `hanzi-writer` đang dùng trong phần luyện viết của Flashcard.\n4. Engine kiểm tra thứ tự, hướng và vị trí từng nét ngay khi học sinh viết.\n5. Nét đúng được chấp nhận và chuyển sang nét tiếp theo; nét sai báo lỗi và yêu cầu viết lại. Sau 3 lần sai ở cùng một nét, shadow của nét đúng xuất hiện để gợi ý.\n6. Khi nét đúng, đường vẽ của học sinh fade nhanh sang nét thư pháp chuẩn của Hanzi Writer, đồng thời ô viết phát sáng xanh nhẹ để xác nhận.\n7. Với từ nhiều Hán tự, học sinh viết lần lượt chữ 1, chữ 2... cho đến khi hoàn thành toàn bộ từ rồi mới chuyển sang mục từ tiếp theo.\n\nKết quả luyện chữ không cập nhật lịch SM-2. Việc nhớ flashcard và kỹ năng viết được giữ độc lập để tránh một lần viết sai làm mất trạng thái đã thuộc nghĩa của từ.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Luồng học"
+      }
+    },
+    {
+      "id": "6043aa96f266b9a2ec40",
+      "documentId": "c127e1d8dd531efc",
+      "title": "Luyện chữ Hán",
+      "source": "docs/features/hanzi-writing.md",
+      "chunkIndex": 3,
+      "content": "## XP\n\n- Mỗi chữ hoàn thành với tối đa 3 lần sai nhận 2 XP.\n- Mỗi chữ hoàn thành với từ 4 lần sai trở lên nhận 1 XP.\n- XP được ghi ở server theo từng chữ trong `QuizSession` mode `writing`; một chữ trong cùng phiên không thể nhận XP hai lần.",
+      "metadata": {
+        "format": "markdown",
+        "section": "XP"
+      }
+    },
+    {
+      "id": "5a32a5247987ea47e686",
+      "documentId": "c127e1d8dd531efc",
+      "title": "Luyện chữ Hán",
+      "source": "docs/features/hanzi-writing.md",
+      "chunkIndex": 4,
+      "content": "## `GET /api/student/hanzi-writing/session`\n\nTrả về tối đa 20 mục từ:\n\n```ts\n{\n  items: Array<{\n    characters: string[];\n    vocabularyId: string;\n    sourceHanzi: string;\n    pinyin: string;\n    meaningVi: string;\n  }>;\n  eligibleCount: number;\n  sessionSize: number;\n}\n```\n\nRoute luôn kiểm tra đăng nhập và user còn tồn tại.",
+      "metadata": {
+        "format": "markdown",
+        "section": "`GET /api/student/hanzi-writing/session`"
+      }
+    },
+    {
+      "id": "8692ea5cd07cb9356356",
+      "documentId": "c127e1d8dd531efc",
+      "title": "Luyện chữ Hán",
+      "source": "docs/features/hanzi-writing.md",
+      "chunkIndex": 5,
+      "content": "## `POST /api/student/hanzi-writing/session`\n\nGhi nhận một chữ đã hoàn thành với `{ sessionId, character, characterIndex, vocabularyId, mistakes }` và trả về `xpEarned`, `newXP`. `characterIndex` giúp phân biệt cả trường hợp một từ lặp lại cùng Hán tự. Route xác thực chữ thuộc đúng phiên của học sinh và chống cộng XP trùng.",
+      "metadata": {
+        "format": "markdown",
+        "section": "`POST /api/student/hanzi-writing/session`"
+      }
+    },
+    {
+      "id": "65a52d26e27948905eff",
+      "documentId": "c8cab7fa2d957538",
+      "title": "HSK Exam Engine",
+      "source": "docs/features/hsk-exam-engine.md",
+      "chunkIndex": 0,
+      "content": "## Scope\n\nThe feature imports one HSK1–HSK6 PDF and one long Listening audio file, creates a reviewable draft, generates verified audio clips, and serves published exams to student Learning and Exam modes.\n\nIt does not integrate with the existing `Question`, `HskQuestion`, Assignment, vocabulary quiz, payment, course, or gamification flows.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Scope"
+      }
+    },
+    {
+      "id": "c4c1335aa572aa04d401",
+      "documentId": "c8cab7fa2d957538",
+      "title": "HSK Exam Engine",
+      "source": "docs/features/hsk-exam-engine.md",
+      "chunkIndex": 1,
+      "content": "## Source-of-truth rule\n\n```text\nImmutable original audio in private S3 + verified timestamps + boundaryRevision\n= source of truth\n\nGenerated question/group/part MP3\n= derived artifact that can be regenerated\n```\n\nSource objects are stored under unique asset IDs and presigned PUT uses `If-None-Match: *`, so they cannot be overwritten. Re-uploading source material must create a new `ExamRevision`.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Source-of-truth rule"
+      }
+    },
+    {
+      "id": "3b9b95523fc550ad5911",
+      "documentId": "c8cab7fa2d957538",
+      "title": "HSK Exam Engine",
+      "source": "docs/features/hsk-exam-engine.md",
+      "chunkIndex": 2,
+      "content": "## Admin flow\n\n1. Open `/admin/exams/new`.\n2. Enter an exam name and choose HSK1 through HSK6.\n3. Select a selectable-text PDF and MP3/WAV/M4A Listening file.\n4. The browser uploads both files directly to private S3 using short-lived presigned PUT URLs.\n5. `POST /api/admin/exams/:examId/import` validates both S3 objects, creates an `IMPORT_EXAM` job, and returns HTTP 202.\n6. The exam worker parses text and embedded images from the PDF, stores retained images as private S3 `EXTRACTED_IMAGE` assets, asks Deepgram to pull the private S3 audio URL, waits for an authenticated callback, optionally maps with DeepSeek, and creates a draft.\n7. Review `/admin/exams/:examId/review`, edit content/timestamps, confirm or reassign PDF images at question/option level, and verify every question.\n8. Verify the revision to enqueue `GENERATE_EXAM_AUDIO`.\n9. Preview the generated clips at `/admin/exams/:examId/preview`, then publish.\n\nAn admin can permanently delete an exam from the exam list after confirming the destructive action. Attempts and other database relations are deleted before the exam, then private S3 objects belonging to that exam are cleaned up.\n\nThe bucket needs CORS permission for the FunChinese origin to perform `PUT` with `Content-Type` and `Cache-Control`. The bucket remains private; only signed requests are accepted.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Admin flow"
+      }
+    },
+    {
+      "id": "bdd255d795f201fcb51b",
+      "documentId": "c8cab7fa2d957538",
+      "title": "HSK Exam Engine",
+      "source": "docs/features/hsk-exam-engine.md",
+      "chunkIndex": 3,
+      "content": "## Student flow\n\n- `/home/student/mock-exam`: published exam list.\n- `/home/student/mock-exam/:examId`: choose Learning or Exam mode.\n- `/home/student/mock-exam/attempts/:attemptId`: answer, autosave, resume, submit, result, review, and retry wrong questions.\n- The student can only list, open, and start exams matching the highest HSK level among their active classes that have an attached course.\n\nExam Mode does not receive correct answers, transcript, or explanation before submit. Learning Mode reveals them only after the server-side check endpoint is called.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Student flow"
+      }
+    },
+    {
+      "id": "c4cc37f1f00576fc413d",
+      "documentId": "c8cab7fa2d957538",
+      "title": "HSK Exam Engine",
+      "source": "docs/features/hsk-exam-engine.md",
+      "chunkIndex": 4,
+      "content": "## Worker\n\nInstall Python dependencies:\n\n```bash\npython -m venv .venv\nsource .venv/bin/activate\npip install -r scripts/exam-stt/requirements.txt\nffmpeg -version\n```\n\nRun locally:\n\n```bash\nnpm run exam:worker\n```\n\nSuggested production PM2 process:\n\n```bash\npm2 start npm --name funchinese-exam-worker -- run exam:worker\npm2 save\n```\n\nOnly one exam worker should run on the current CPU/RAM production host.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Worker"
+      }
+    },
+    {
+      "id": "01a5694bdbd76fa1b551",
+      "documentId": "c8cab7fa2d957538",
+      "title": "HSK Exam Engine",
+      "source": "docs/features/hsk-exam-engine.md",
+      "chunkIndex": 5,
+      "content": "## Environment\n\n```env\nEXAM_STT_PROVIDER=deepgram\nDEEPGRAM_API_KEY=\nDEEPGRAM_CALLBACK_BASE_URL=https://funchinese.io.vn\nDEEPGRAM_EXAM_MODEL=nova-3\nDEEPGRAM_EXAM_LANGUAGE=zh-Hans\nDEEPGRAM_UTT_SPLIT=0.8\nDEEPGRAM_MIP_OPT_OUT=true\nDEEPGRAM_SOURCE_URL_TTL_SECONDS=14400\nDEEPGRAM_SUBMIT_TIMEOUT_MS=60000\nDEEPGRAM_CALLBACK_TIMEOUT_MS=7200000",
+      "metadata": {
+        "format": "markdown",
+        "section": "Environment"
+      }
+    },
+    {
+      "id": "71d0bcb42fe51d0ea553",
+      "documentId": "c8cab7fa2d957538",
+      "title": "HSK Exam Engine",
+      "source": "docs/features/hsk-exam-engine.md",
+      "chunkIndex": 6,
+      "content": "## Local fallback only\nPYTHON_EXECUTABLE=/root/funchinese-production/.venv/bin/python\nWHISPER_MODEL=small\nWHISPER_DEVICE=cpu\nWHISPER_COMPUTE_TYPE=int8\nWHISPER_LANGUAGE=zh\nEXAM_STT_TIMEOUT_MS=7200000\nEXAM_FFMPEG_TIMEOUT_MS=600000\nEXAM_AI_TIMEOUT_MS=900000\nEXAM_AI_MAX_TOKENS=65536\nEXAM_WORKER_POLL_MS=1000\nDEEPSEEK_API_KEY=\nDEEPSEEK_EXAM_MODEL=deepseek-v4-pro\n```\n\nWithout `DEEPSEEK_API_KEY`, the worker still creates a deterministic draft from PDF question numbering and detected `第…题` transcript markers. Every such mapping remains marked for Admin review.\n\nDeepgram callback jobs use `WAITING_EXTERNAL`, so no application request or worker process stays open while a 30–40 minute source is transcribed. The callback URL uses per-job random Basic Auth credentials and can optionally validate Deepgram's `dg-token` header with `DEEPGRAM_API_KEY_ID`. Deepgram receives only a temporary presigned GET URL; the S3 bucket remains private.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Local fallback only"
+      }
+    },
+    {
+      "id": "7ea526d8115afe5ed09e",
+      "documentId": "c8cab7fa2d957538",
+      "title": "HSK Exam Engine",
+      "source": "docs/features/hsk-exam-engine.md",
+      "chunkIndex": 7,
+      "content": "## Processing artifacts\n\nNormalized PDF, STT, and AI mapping JSON are private S3 artifacts under the job ID. They preserve schema version and make failures diagnosable without storing temporary local files permanently.\n\nOS temporary directories are removed in `finally` after import and audio generation.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Processing artifacts"
+      }
+    },
+    {
+      "id": "8784e6d1f58397691654",
+      "documentId": "c8cab7fa2d957538",
+      "title": "HSK Exam Engine",
+      "source": "docs/features/hsk-exam-engine.md",
+      "chunkIndex": 8,
+      "content": "## Current PDF boundary\n\nThe MVP accepts PDFs with a selectable text layer. Scanned-only PDFs fail with `PDF_OCR_REQUIRED`; OCR is deliberately not enabled yet. Parsing keeps page, line order, stable source IDs, raw page text, question and option blocks.\n\nEmbedded raster images at least 80 px in both dimensions are extracted during import. Exact images repeated on at least 50% of pages are treated as decorative templates and skipped; per-image/per-page/total size caps prevent oversized processing artifacts. Image bytes are never embedded in mapping JSON or sent to DeepSeek. The PDF structure contains only image IDs and dimensions, while the bytes live as private S3 assets.\n\nThe mapper first respects valid image IDs returned by DeepSeek, then applies deterministic page/order fallback mapping. When image-to-question placement is ambiguous, images remain attached as a question gallery so no retained source visual disappears; Admin can reassign each image to the question gallery or an individual option before verification. Student attempt, result, and Admin preview payloads resolve fresh presigned URLs.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Current PDF boundary"
+      }
+    },
+    {
+      "id": "770182c25f6b787c6119",
+      "documentId": "c8cab7fa2d957538",
+      "title": "HSK Exam Engine",
+      "source": "docs/features/hsk-exam-engine.md",
+      "chunkIndex": 9,
+      "content": "## Retry and idempotency\n\n- Jobs are claimed using PostgreSQL `FOR UPDATE SKIP LOCKED`.\n- Jobs have attempt limits, heartbeat/lease recovery, backoff, and unique dedupe keys.\n- PDF structure, normalized STT, and AI mapping are independent checkpoints. A retry loads every valid prior artifact from S3 and resumes at the first missing stage, so a mapping/draft failure never pays for STT a second time.\n- Deepgram callback delivery is idempotent. The normalized transcript is persisted before the waiting job is requeued; repeated callbacks overwrite the same processing key and do not duplicate questions.\n- Draft replacement is transaction-scoped to one unpublished revision.\n- Generated audio is unique by cue, kind, and boundary revision.\n- A failed clip does not delete successful clips.\n- Changing a boundary marks existing generated audio stale and queues a new artifact version.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Retry and idempotency"
+      }
+    },
+    {
+      "id": "99432ba8e3942d1edadc",
+      "documentId": "dfe7490c4a8245c3",
+      "title": "FunChinese Platform Overview",
+      "source": "docs/features/platform-overview.md",
+      "chunkIndex": 0,
+      "content": "## Product and roles\n\nFunChinese is a Chinese-learning platform focused on HSK study. Authenticated users have one of two\nroles: students learn and submit work; teachers administer learning content, classes, assignments,\nexams, accounts, feedback, notifications, and operational settings.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Product and roles"
+      }
+    },
+    {
+      "id": "25279cd74b1799409412",
+      "documentId": "dfe7490c4a8245c3",
+      "title": "FunChinese Platform Overview",
+      "source": "docs/features/platform-overview.md",
+      "chunkIndex": 1,
+      "content": "## Student workspace\n\nThe student workspace is under `/home/student` and includes:\n\n- dashboard progress, XP, streaks, class information, and recent learning activity;\n- published courses, chapters, lessons, and lesson progress;\n- flashcards using spaced repetition and personalized vocabulary state;\n- standard HSK quizzes and AI Quiz sessions with review screens;\n- HSK mock exams in learning or exam mode;\n- assignments, schedule, Hanzi writing practice, and account settings.\n\nAvailability and progress are personalized. A published item can still be locked by course sequence or\nclass teaching progress. The live chatbot context may summarize only the signed-in student's own\nclasses, assignments, schedule, and aggregate learning progress.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Student workspace"
+      }
+    },
+    {
+      "id": "feb4acb658b15598dfb3",
+      "documentId": "dfe7490c4a8245c3",
+      "title": "FunChinese Platform Overview",
+      "source": "docs/features/platform-overview.md",
+      "chunkIndex": 2,
+      "content": "## Teacher workspace\n\nThe teacher workspace is primarily under `/admin`, with a teacher home under `/home/teacher`. It\nsupports account and login-session management, classes and schedules, courses and lessons,\nvocabulary, assignments and grading, question banks, AI questions, HSK exam creation/review,\nstudent feedback, notifications, STT testing, and settings.\n\nThe chatbot may summarize non-sensitive totals and class metadata for a teacher. It does not expose\nstudent identities or private student content through its live database context.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Teacher workspace"
+      }
+    },
+    {
+      "id": "a9121a096258dfe89d1d",
+      "documentId": "dfe7490c4a8245c3",
+      "title": "FunChinese Platform Overview",
+      "source": "docs/features/platform-overview.md",
+      "chunkIndex": 3,
+      "content": "## Learning data\n\nCore learning records include published courses/chapters/lessons, vocabulary entries, lesson\nprogress, spaced-repetition state, quiz/practice sessions, assignments/submissions, daily activity,\nXP, streaks, badges, and exam attempts. Feature-specific behavior is documented in the other files in\n`docs/features/` and is indexed for FunChinese AI.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Learning data"
+      }
+    },
+    {
+      "id": "79e6622f3211ec198bcd",
+      "documentId": "dfe7490c4a8245c3",
+      "title": "FunChinese Platform Overview",
+      "source": "docs/features/platform-overview.md",
+      "chunkIndex": 4,
+      "content": "## Privacy boundary for FunChinese AI\n\nFunChinese AI combines versioned feature documentation with a small live database snapshot built by\nfixed server queries. It may read published learning content and an authenticated user's authorized,\nnon-sensitive summary. It cannot browse arbitrary tables, run model-generated SQL, modify data, or\nread secrets, credentials, contact identifiers, network/device audit fields, private submissions, or\nanother student's personalized records.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Privacy boundary for FunChinese AI"
+      }
+    },
+    {
+      "id": "b0bc1dad2c936662e63c",
+      "documentId": "dfe7490c4a8245c3",
+      "title": "FunChinese Platform Overview",
+      "source": "docs/features/platform-overview.md",
+      "chunkIndex": 5,
+      "content": "## User activity timing\n\nVisible authenticated student and teacher/admin layouts emit a heartbeat every 60 seconds. The system\nstores only a safe pathname, server-generated area label, timestamps, and coarse heartbeat/interaction\ncounts. It never records typed text. A path change or a gap longer than 10 minutes starts a new visit.\nAdmin history groups visits separated by at most 10 minutes into one usage period and reports the\nestimated elapsed time for each period.",
+      "metadata": {
+        "format": "markdown",
+        "section": "User activity timing"
+      }
+    },
+    {
+      "id": "c4108332655d81f48d9d",
+      "documentId": "d833be3512dee302",
+      "title": "Quiz cá nhân hóa theo lớp",
+      "source": "docs/features/quiz-hsk.md",
+      "chunkIndex": 0,
+      "content": "## Phạm vi học tập\n\nTrang `/home/student/quiz` chỉ mở từ vựng thuộc:\n\n1. lớp đang hoạt động mà học sinh là thành viên;\n2. bài học đã được giáo viên đánh dấu `ClassLesson.completedAt`;\n3. trình độ HSK của khóa học gắn với lớp.\n\nLogic phạm vi dùng chung nằm trong `src/lib/flashcard-server.ts`. Học sinh không có bài đã dạy sẽ chưa thể bắt đầu quiz.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Phạm vi học tập"
+      }
+    },
+    {
+      "id": "8786dd7cdb7a372f6c72",
+      "documentId": "d833be3512dee302",
+      "title": "Quiz cá nhân hóa theo lớp",
+      "source": "docs/features/quiz-hsk.md",
+      "chunkIndex": 1,
+      "content": "## Cá nhân hóa\n\nTrong tập từ đã được học, `src/lib/personalized-quiz.ts` chia thứ tự ưu tiên:\n\n1. từ đến hạn ôn hoặc có số lần sai lớn hơn số lần đúng;\n2. từ mới/chưa có lịch sử trả lời;\n3. từ đã vững và chưa đến hạn ôn.\n\nPhạm vi này gồm cả `WORD`, `PHRASE`, `SENTENCE`, `GRAMMAR`. Câu fallback đổi cách hỏi theo `contentType`; đáp án nhiễu ưu tiên item cùng loại. Câu AI đã duyệt có thể kiểm tra dịch/nghe/điền chỗ trống/cách dùng ngữ pháp.\n\nCác từ trong cùng một nhóm được đảo thứ tự để phiên luyện không lặp lại hoàn toàn. Quiz không lấy từ ngoài phạm vi bài đã dạy làm câu hỏi chính.\n\nSau khi chọn từ, hệ thống tạo bộ câu hỏi hybrid:\n\n- tối đa khoảng 70% là `AiQuestion` đã duyệt, liên kết đúng `vocabularyId`, thuộc một trong các loại UI hỗ trợ: `MULTIPLE_CHOICE`, `FILL_BLANK`, `LISTENING`, `TRANSLATION`;\n- phần còn lại là câu chọn nghĩa được tạo trực tiếp từ `Vocabulary`;\n- mỗi từ chỉ xuất hiện một lần trong một phiên;\n- mỗi từ chỉ dùng tối đa một câu AI, được chọn ngẫu nhiên nếu có nhiều câu đã duyệt;\n- không gọi model AI khi học sinh bắt đầu quiz.\n\nCâu AI chỉ được dùng khi có 2–4 options không trùng, `correctAnswer` trùng chính xác một option và nội dung không rỗng. Prefix `A.`, `B.`... được loại bỏ trước khi lưu session. Câu không hợp lệ tự fallback về câu chọn nghĩa.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Cá nhân hóa"
+      }
+    },
+    {
+      "id": "d7c36fe217fb46fa7534",
+      "documentId": "d833be3512dee302",
+      "title": "Quiz cá nhân hóa theo lớp",
+      "source": "docs/features/quiz-hsk.md",
+      "chunkIndex": 2,
+      "content": "## Tạo session\n\n`POST /api/practice/start`\n\n```ts\n{ level: 1 | 2 | 3 | 4 | 5 | 6, durationMinutes: 5 | 10 | 15 }\n```\n\n- 5 phút: tối đa 10 câu.\n- 10 phút: tối đa 12 câu.\n- 15 phút: tối đa 15 câu.\n- Quiz kết hợp câu chọn đáp án, nghe–chọn từ, dịch nhanh và điền chỗ trống. Các loại AI được phân bổ cân bằng trong phần câu AI để một phiên ít bị lặp một dạng.\n- Đáp án nhiễu ưu tiên nghĩa khác trong cùng HSK; chỉ fallback sang HSK khác khi không đủ.\n- Không sinh đáp án giả dạng `Đáp án khác N`.\n- Audio và image được lưu dưới dạng S3 object key trong session; API resolve thành presigned URL khi trả client.\n- Nếu câu AI không có `imageUrl` hoặc chỉ có chuỗi rỗng, session dùng ảnh đầu tiên của vocabulary; nếu vocabulary cũng không có ảnh thì không hiển thị ảnh.\n- Khi tạo phiên mới, các phiên quiz cá nhân hóa `doing` cũ của cùng user được chuyển thành `expired`. AI Quiz không bị ảnh hưởng.\n\nĐáp án đúng được lưu server-side trong JSON `PracticeSession.questions` và bị loại khỏi response public.\n\nMọi câu hỏi bắt buộc có audio phát âm của từ vựng, bao gồm cả câu AI. Nếu vocabulary chưa có `audioUrl`, API start gọi Azure Speech, upload buffer trực tiếp lên private S3 và cập nhật `Vocabulary.audioUrl` trước khi tạo session. Việc tạo audio được giới hạn concurrency để tránh dồn request lên Azure. Không có fallback sang `edge-tts` hoặc provider khác. Nếu thiếu cấu hình Azure hoặc không thể chuẩn bị đủ audio, API không tạo một session thiếu âm thanh mà trả lỗi để người dùng thử lại.\n\nVới câu AI, màn làm bài không tự hiển thị thêm chữ Hán để tránh lộ đáp án, nhưng nút audio luôn được hiển thị theo yêu cầu sản phẩm. Chữ Hán, audio và `explanation` vẫn xuất hiện ở màn review sau khi nộp.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Tạo session"
+      }
+    },
+    {
+      "id": "6d06e6eb8bf27c3633ed",
+      "documentId": "d833be3512dee302",
+      "title": "Quiz cá nhân hóa theo lớp",
+      "source": "docs/features/quiz-hsk.md",
+      "chunkIndex": 3,
+      "content": "## Làm bài và resume\n\n`GET /api/practice/[sessionId]` kiểm tra authentication, ownership và loại session trước khi trả câu hỏi. Client lưu tạm đáp án trong `sessionStorage`, nên refresh trong cùng tab vẫn tiếp tục được.\n\nTimer dựa trên `expiresAt` của server. Client tự submit khi đồng hồ về 0; server có grace period ngắn để hấp thụ độ trễ mạng.\n\n`POST /api/practice/next` là compatibility endpoint đã ngừng hoạt động và trả HTTP 410. Quiz dùng bộ câu hỏi cố định, không append câu giữa phiên.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Làm bài và resume"
+      }
+    },
+    {
+      "id": "689f692f28fe57b60a4b",
+      "documentId": "d833be3512dee302",
+      "title": "Quiz cá nhân hóa theo lớp",
+      "source": "docs/features/quiz-hsk.md",
+      "chunkIndex": 4,
+      "content": "## Submit và chấm điểm\n\n`POST /api/practice/[sessionId]/submit`\n\n```ts\n{\n  answers: {\n    [questionId]: string,\n    _meta?: { [questionId]: { timeMs: number } }\n  }\n}\n```\n\n- Chuẩn hóa đáp án về Unicode NFC, gộp whitespace và trim trước khi so sánh.\n- Mỗi câu đúng: `XP_REWARDS.QUIZ_CORRECT`.\n- Chuỗi từ 5 câu đúng liên tiếp: `XP_REWARDS.QUIZ_STREAK_BONUS`.\n- Submit dùng transaction và conditional update `status = doing`; chỉ một request có thể claim session và trao thưởng.\n- Trong transaction: lưu `PracticeSession`, tạo `QuizSession`, cập nhật `UserVocabulary`, XP, streak và `DailyActivity`.\n- Cập nhật `UserVocabulary` dùng chung bộ lập lịch với flashcard: đáp án đúng tương ứng `good`, sai tương ứng `again`, và `interval` tối đa 30 ngày.\n- `durationSec` là thời gian thực tế, giới hạn không vượt quá thời lượng đã chọn.\n\nNếu request đến sau `expiresAt` cộng grace period:\n\n- session có status `expired`;\n- vẫn chấm và trả kết quả để học sinh ôn lại;\n- không cộng XP/streak;\n- không cập nhật `UserVocabulary` hoặc `DailyActivity`.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Submit và chấm điểm"
+      }
+    },
+    {
+      "id": "61d8666ddbef5ec4c7e5",
+      "documentId": "d833be3512dee302",
+      "title": "Quiz cá nhân hóa theo lớp",
+      "source": "docs/features/quiz-hsk.md",
+      "chunkIndex": 5,
+      "content": "## Tương thích dữ liệu cũ\n\nSession mới có marker `quizKind = \"class-personalized\"` trong từng câu hỏi. Các session quiz HSK cũ dùng `answer`, hoặc cặp `correctAnswer`/`originalAnswer`, vẫn được đọc. Session AI có contract khác và bị từ chối tại endpoint quiz cá nhân hóa.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Tương thích dữ liệu cũ"
+      }
+    },
+    {
+      "id": "1d87217836dc23e316ff",
+      "documentId": "d833be3512dee302",
+      "title": "Quiz cá nhân hóa theo lớp",
+      "source": "docs/features/quiz-hsk.md",
+      "chunkIndex": 6,
+      "content": "## Review\n\nTrang `/home/student/quiz/[sessionId]/review` hiển thị điểm, XP, streak, câu đúng/sai, audio và ảnh. Khi reload, API resolve lại các S3 object key thành presigned URL mới. Phiên quá hạn có thông báo rõ rằng kết quả không được tính thưởng.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Review"
+      }
+    },
+    {
+      "id": "77e426899cec85970985",
+      "documentId": "d833be3512dee302",
+      "title": "Quiz cá nhân hóa theo lớp",
+      "source": "docs/features/quiz-hsk.md",
+      "chunkIndex": 7,
+      "content": "## AI Quiz\n\nTab AI Quiz được ẩn khỏi navigation học sinh. Ngân hàng câu hỏi đã duyệt của feature này được tái sử dụng trong Quiz cá nhân hóa; code và dữ liệu cũ chưa bị xóa để tránh phá session lịch sử.",
+      "metadata": {
+        "format": "markdown",
+        "section": "AI Quiz"
+      }
+    },
+    {
+      "id": "5c617d12fa40ea784513",
+      "documentId": "d833be3512dee302",
+      "title": "Quiz cá nhân hóa theo lớp",
+      "source": "docs/features/quiz-hsk.md",
+      "chunkIndex": 8,
+      "content": "## Luyện đề\n\nNavigation student có tab `/home/student/mock-exam`. Hiện trang này chỉ hiển thị trạng thái “đang được phát triển, sớm sẽ trở lại”; chưa gọi API, chưa tạo session và chưa thay đổi tiến độ học tập.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Luyện đề"
+      }
+    },
+    {
+      "id": "5fa933efecb8a94950aa",
+      "documentId": "0ba833bb062763e0",
+      "title": "Speech-to-Text Test POC",
+      "source": "docs/features/stt-test.md",
+      "chunkIndex": 0,
+      "content": "## Scope\n\n`/admin/stt-test` is an isolated technical test for Mandarin transcription. It converts transcript text to Simplified Chinese, does not persist audio or results, and does not connect to any learning or question-bank flow.\n\nThe authenticated Admin API writes the upload to the operating system temporary directory, invokes `scripts/stt/transcribe.py` without a shell, parses its JSON stdout, and removes the temporary directory in `finally`.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Scope"
+      }
+    },
+    {
+      "id": "c0bacffacdebbba75d44",
+      "documentId": "0ba833bb062763e0",
+      "title": "Speech-to-Text Test POC",
+      "source": "docs/features/stt-test.md",
+      "chunkIndex": 1,
+      "content": "## Local setup\n\n```bash\npython -m venv .venv\n```\n\nActivate it on Linux/macOS:\n\n```bash\nsource .venv/bin/activate\n```\n\nActivate it on Windows:\n\n```bat\n.venv\\Scripts\\activate\n```\n\nInstall the Python dependency:\n\n```bash\npip install -r scripts/stt/requirements.txt\n```\n\nIf audio decoding fails in the local environment, verify FFmpeg availability with:\n\n```bash\nffmpeg -version\n```\n\nSet the Python executable used by the Next.js backend. When using a project virtual environment, point this at that environment's interpreter:\n\n```env\nPYTHON_EXECUTABLE=.venv/bin/python\n```\n\nOn Windows, for example:\n\n```env\nPYTHON_EXECUTABLE=.venv\\Scripts\\python.exe\n```\n\nOptional configuration:\n\n```env\nWHISPER_MODEL=small\nWHISPER_DEVICE=cpu\nWHISPER_COMPUTE_TYPE=int8\nSTT_TIMEOUT_MS=1800000\n```\n\nThe model is downloaded by `faster-whisper` on first use. Test the script directly with:\n\n```bash\npython scripts/stt/transcribe.py test.mp3\n```\n\nThe script writes JSON only to stdout and errors only to stderr.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Local setup"
+      }
+    },
+    {
+      "id": "193cb59d75d0f8a32999",
+      "documentId": "f99bab1fc7ee856f",
+      "title": "Student Feedback",
+      "source": "docs/features/student-feedback.md",
+      "chunkIndex": 0,
+      "content": "## Student submission\n\nHọc sinh gửi góp ý từ mục `Góp ý & ý tưởng` trong student layout qua `POST /api/student/feedback`.\n\n- Loại: `IDEA`, `FEEDBACK`, `BUG`.\n- Tiêu đề không bắt buộc, tối đa 120 ký tự.\n- Nội dung từ 10 đến 3.000 ký tự.\n- Mỗi học sinh gửi tối đa 5 phản hồi trong một giờ.\n- Bản ghi mới có trạng thái `NEW`.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Student submission"
+      }
+    },
+    {
+      "id": "ce2600eb2241ae01a152",
+      "documentId": "f99bab1fc7ee856f",
+      "title": "Student Feedback",
+      "source": "docs/features/student-feedback.md",
+      "chunkIndex": 1,
+      "content": "## Admin inbox\n\nTrang `/admin/feedback` là hộp thư read-only dành cho teacher/admin.\n\n- Hiển thị thống kê tổng số, chưa xem, ý tưởng và báo lỗi.\n- Tìm theo tiêu đề, nội dung, tên hoặc email người gửi.\n- Lọc theo loại và trạng thái.\n- Phân trang 20 bản ghi mỗi trang, mới nhất trước.\n- Bấm một bản ghi để xem toàn bộ nội dung và thông tin người gửi.\n\n`GET /api/admin/feedback` yêu cầu teacher session và trả về danh sách, thống kê cùng metadata phân trang.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Admin inbox"
+      }
+    },
+    {
+      "id": "5e4d5eb1bd76e374e92a",
+      "documentId": "dbee97bc8690b664",
+      "title": "Text-to-Speech (TTS)",
+      "source": "docs/features/tts.md",
+      "chunkIndex": 0,
+      "content": "## Overview\n\nHệ thống dùng **Azure Speech REST API** để tạo giọng đọc tiếng Trung. Provider Edge TTS và CosyVoice cũ không còn được gọi.\n\n- Region mặc định: `koreacentral`\n- Voice mặc định: `zh-CN-XiaomengNeural`\n- Format: MP3 mono, 24 kHz, 48 kbps\n- Vocabulary và question audio: lưu trong private AWS S3, database chỉ lưu object key\n- Client phát audio bằng presigned URL có thời hạn",
+      "metadata": {
+        "format": "markdown",
+        "section": "Overview"
+      }
+    },
+    {
+      "id": "2e8be184174ee79e5fbf",
+      "documentId": "dbee97bc8690b664",
+      "title": "Text-to-Speech (TTS)",
+      "source": "docs/features/tts.md",
+      "chunkIndex": 1,
+      "content": "## Required; server-side only, never prefix with NEXT_PUBLIC_\nAZURE_SPEECH_KEY=your-subscription-key",
+      "metadata": {
+        "format": "markdown",
+        "section": "Required; server-side only, never prefix with NEXT_PUBLIC_"
+      }
+    },
+    {
+      "id": "9535da19a39ddd6a69a2",
+      "documentId": "dbee97bc8690b664",
+      "title": "Text-to-Speech (TTS)",
+      "source": "docs/features/tts.md",
+      "chunkIndex": 2,
+      "content": "## Optional defaults\nAZURE_SPEECH_REGION=koreacentral\nAZURE_SPEECH_VOICE=zh-CN-XiaomengNeural\nAZURE_SPEECH_OUTPUT_FORMAT=audio-24khz-48kbitrate-mono-mp3\nAZURE_SPEECH_USER_AGENT=chinese-learning\nAZURE_SPEECH_TIMEOUT_MS=30000",
+      "metadata": {
+        "format": "markdown",
+        "section": "Optional defaults"
+      }
+    },
+    {
+      "id": "efbac4ce2ea8f84ca0eb",
+      "documentId": "dbee97bc8690b664",
+      "title": "Text-to-Speech (TTS)",
+      "source": "docs/features/tts.md",
+      "chunkIndex": 3,
+      "content": "## Optional: overrides the URL derived from AZURE_SPEECH_REGION\nAZURE_SPEECH_ENDPOINT=https://koreacentral.tts.speech.microsoft.com/cognitiveservices/v1\n```\n\nRestart the application after changing production environment variables.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Optional: overrides the URL derived from AZURE_SPEECH_REGION"
+      }
+    },
+    {
+      "id": "6136731e2aa478bd5a79",
+      "documentId": "dbee97bc8690b664",
+      "title": "Text-to-Speech (TTS)",
+      "source": "docs/features/tts.md",
+      "chunkIndex": 4,
+      "content": "## Runtime Flow\n\n`src/lib/tts.ts` exposes:\n\n```ts\ngenerateZhAudio(text: string): Promise<string | null>\ngenerateZhAudioData(text: string): Promise<GeneratedZhAudio | null>\n```\n\nThe library:\n\n1. Normalizes the input and computes a provider/voice/format-aware cache filename.\n2. Kiểm tra object key tương ứng trong S3 để dùng lại cache.\n3. Escapes the text for XML and builds Azure SSML.\n4. Sends a server-side `POST` request to Azure Speech.\n5. Upload buffer MP3 trực tiếp lên S3; không ghi file TTS mới xuống local disk.\n\nThe cache key includes `azure`, voice, output format, and text. Existing files from the old provider remain untouched, while newly requested audio is generated by Azure.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Runtime Flow"
+      }
+    },
+    {
+      "id": "5fe60d8e6f572db313b0",
+      "documentId": "dbee97bc8690b664",
+      "title": "Text-to-Speech (TTS)",
+      "source": "docs/features/tts.md",
+      "chunkIndex": 5,
+      "content": "## Azure Request\n\n```http\nPOST https://koreacentral.tts.speech.microsoft.com/cognitiveservices/v1\nOcp-Apim-Subscription-Key: $AZURE_SPEECH_KEY\nContent-Type: application/ssml+xml\nX-Microsoft-OutputFormat: audio-24khz-48kbitrate-mono-mp3\nUser-Agent: chinese-learning\n```\n\nDefault SSML:\n\n```xml\n<speak version=\"1.0\" xml:lang=\"zh-CN\">\n  <voice xml:lang=\"zh-CN\" name=\"zh-CN-XiaomengNeural\">\n    你好，我正在学习中文。\n  </voice>\n</speak>\n```\n\nUser text and configurable voice names are XML-escaped before sending.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Azure Request"
+      }
+    },
+    {
+      "id": "9627bed9f60ce1e6098a",
+      "documentId": "dbee97bc8690b664",
+      "title": "Text-to-Speech (TTS)",
+      "source": "docs/features/tts.md",
+      "chunkIndex": 6,
+      "content": "## Vocabulary and imports\n\nAdmin vocabulary creation/import calls `generateZhAudio(hanzi)`. Database lưu object key Unicode dễ nhận biết:\n\n```text\naudio/words/你好.mp3\naudio/words/谢谢.mp3\n```\n\nThe standalone HSK importer (`npm run hsk:import -- --with-audio`) also loads `.env` and calls Azure directly with the same cache-key convention.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Vocabulary and imports"
+      }
+    },
+    {
+      "id": "5ead9e6aed3941370eba",
+      "documentId": "dbee97bc8690b664",
+      "title": "Text-to-Speech (TTS)",
+      "source": "docs/features/tts.md",
+      "chunkIndex": 7,
+      "content": "## Question audio\n\n`POST /api/admin/questions/generate-audio`\n\n```json\n{ \"text\": \"你好\" }\n```\n\nThe teacher-only route checks the S3 cache, calls `generateZhAudioData`, and uploads the MP3 to `audio/sentences/<nội-dung-tiếng-Trung>.mp3`. Response vẫn có `url` để client phát ngay, nhưng đây là presigned URL; field `key` chứa object key bền vững.\n\nFilename được normalize Unicode NFC, trim whitespace, đổi chuỗi whitespace thành `_`, thay `/` và `\\\\` bằng `-`, và bỏ control/format characters. Nếu phép sanitize có thể làm hai nội dung khác nhau trùng tên, key giữ phần chữ đọc được và thêm `_safe-<fingerprint-ngắn>`. Upload ảnh/file không phải cache deterministic dùng conditional S3 write; duplicate nhận suffix `_1`, `_2`, ... thay vì overwrite.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Question audio"
+      }
+    },
+    {
+      "id": "c22f768da262dd84d541",
+      "documentId": "dbee97bc8690b664",
+      "title": "Text-to-Speech (TTS)",
+      "source": "docs/features/tts.md",
+      "chunkIndex": 8,
+      "content": "## S3 Configuration\n\nBucket phải để private, không cấu hình public-read ACL/policy. Server cần `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, và `AWS_S3_BUCKET`. Các API đọc media resolve object key thành presigned URL; credential chỉ tồn tại ở server.\n\nAudio local cũ dưới `/audio/zh/` vẫn được route authenticated đọc để tương thích dữ liệu đã tồn tại. Mọi audio tạo mới chỉ ghi S3.",
+      "metadata": {
+        "format": "markdown",
+        "section": "S3 Configuration"
+      }
+    },
+    {
+      "id": "9abf15fffb6e9f4a0482",
+      "documentId": "dbee97bc8690b664",
+      "title": "Text-to-Speech (TTS)",
+      "source": "docs/features/tts.md",
+      "chunkIndex": 9,
+      "content": "## Error Handling\n\n- Missing `AZURE_SPEECH_KEY`: return `null` from the library and log a server-side configuration error.\n- Azure non-2xx response: log the status/request ID and return `null`.\n- Timeout: abort the Azure request after `AZURE_SPEECH_TIMEOUT_MS`.\n- Empty audio response: reject it and do not create/upload a file.\n- The subscription key is only read in server-side code and is never returned to the client.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Error Handling"
+      }
+    },
+    {
+      "id": "ab52dfe7ce541063fa8d",
+      "documentId": "f074bb790aa1c0e0",
+      "title": "Vocabulary PDF Import",
+      "source": "docs/features/vocabulary-pdf-import.md",
+      "chunkIndex": 0,
+      "content": "## Overview\n\nTeacher có thể import learning item ngay trong Lesson Editor bằng PDF có text layer. Learning item gồm `WORD`, `PHRASE`, `SENTENCE`, `GRAMMAR`; tất cả được lưu trong ngân hàng `Vocabulary`, gắn vào lesson và dùng chung cho flashcard/quiz.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Overview"
+      }
+    },
+    {
+      "id": "747645dbb91d76d03ddd",
+      "documentId": "f074bb790aa1c0e0",
+      "title": "Vocabulary PDF Import",
+      "source": "docs/features/vocabulary-pdf-import.md",
+      "chunkIndex": 1,
+      "content": "## Flow",
+      "metadata": {
+        "format": "markdown",
+        "section": "Flow"
+      }
+    },
+    {
+      "id": "53e6129e38c263e68c56",
+      "documentId": "f074bb790aa1c0e0",
+      "title": "Vocabulary PDF Import",
+      "source": "docs/features/vocabulary-pdf-import.md",
+      "chunkIndex": 2,
+      "content": "1. `POST /api/admin/lessons/:lessonId/vocabularies/import/preview`\n   - multipart field `file`\n   - chỉ nhận `application/pdf`, đuôi `.pdf`, tối đa 20 MB và magic bytes `%PDF-`\n   - validate và lưu PDF vào thư mục private `data/vocabulary-import-jobs/`\n   - tạo `VocabularyImportJob` rồi trả `202 Accepted` ngay; request không chờ PDF parser hoặc DeepSeek\n   - response gồm `jobId`, `eventsUrl`, `statusUrl`, `resultUrl`\n2. Client mở `EventSource` tới `GET /api/admin/vocabulary-import/jobs/:jobId/events`.\n   - nhận các event `progress`, `completed`, `failed`\n   - SSE chỉ chứa trạng thái nhỏ, không truyền PDF, ảnh hoặc preview base64\n   - nếu proxy/CDN làm hỏng kết nối SSE, client tự chuyển sang polling `statusUrl` mỗi giây\n3. PM2 process `funchinese-vocabulary-worker` claim job bằng PostgreSQL `FOR UPDATE SKIP LOCKED`.\n   - extract text + embedded images, không OCR\n   - gửi candidate cùng raw text từng trang có đánh số dòng sang DeepSeek để phân đoạn, ghép/tách dòng, phân loại và chuẩn hóa; tuyệt đối không gửi image/data URL\n   - DeepSeek được phép ghép câu/ngữ pháp bị xuống dòng hoặc tách nhiều item nằm chung một block, đồng thời trả `sourceIds`, `sourcePage`, `sourceLines` để truy vết\n   - tắt DeepSeek thinking mode, timeout từng batch 150 giây\n   - ghép kết quả chữ đã tinh chỉnh với ảnh gốc theo `id`\n   - ghi preview tạm vào file private và đánh dấu job `COMPLETED`\n4. Sau event `completed`, client gọi `GET /api/admin/vocabulary-import/jobs/:jobId/result` và hiển thị preview.\n5. Teacher sửa/bỏ dòng hoặc chọn/bỏ ảnh trong preview.\n6. `POST /api/admin/lessons/:lessonId/vocabularies/import/confirm`\n   - lưu ảnh được chọn vào private AWS S3 theo dạng `images/words/<chữ-Trung>.png` và chỉ ghi object key vào `Vocabulary.imageUrls`\n   - tạo learning item mới hoặc dùng lại item cùng nội dung + HSK level + `contentType`\n   - attach vào lesson trong Prisma transaction\n   - duplicate trong cùng lesson/payload được skip, không overwrite",
+      "metadata": {
+        "format": "markdown",
+        "section": "Vocabulary PDF Import"
+      }
+    },
+    {
+      "id": "e105a2c9d5817b926e1b",
+      "documentId": "f074bb790aa1c0e0",
+      "title": "Vocabulary PDF Import",
+      "source": "docs/features/vocabulary-pdf-import.md",
+      "chunkIndex": 3,
+      "content": "## Job States\n\n| Status | Stage | Ý nghĩa |\n| --- | --- | --- |\n| `QUEUED` | `queued` | Job đã lưu, đang chờ worker |\n| `PROCESSING` | `parsing_pdf` | Đang đọc text và embedded images |\n| `PROCESSING` | `refining_vocabulary` | DeepSeek đang tinh chỉnh theo batch |\n| `PROCESSING` | `preparing_preview` | Đang ghi preview private |\n| `COMPLETED` | `completed` | Có thể tải `resultUrl` |\n| `FAILED` | `failed` | `error` chứa lý do an toàn cho teacher |\n\nTrạng thái nằm trong PostgreSQL nên không mất khi browser reload, SSE reconnect hoặc Next.js restart. PDF/result tạm không nằm trong database để tránh JSONB/base64 lớn. Worker cleanup job và file hết hạn sau 24 giờ.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Job States"
+      }
+    },
+    {
+      "id": "533cc4924e8cba7fa4a6",
+      "documentId": "f074bb790aa1c0e0",
+      "title": "Vocabulary PDF Import",
+      "source": "docs/features/vocabulary-pdf-import.md",
+      "chunkIndex": 4,
+      "content": "## Auth And Privacy\n\n- Mọi endpoint tạo job, status, SSE và result đều yêu cầu teacher session.\n- Query luôn giới hạn theo cả `jobId` và `teacherId`; teacher không subscribe hoặc tải kết quả của người khác.\n- `jobId` là UUID ngẫu nhiên.\n- PDF/result nằm ngoài `public/`; chỉ result route đã auth mới đọc được.\n- Payload DeepSeek được dựng whitelist và không serialize `images`/`dataUrl`.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Auth And Privacy"
+      }
+    },
+    {
+      "id": "bc918cb208fd3bfe0de9",
+      "documentId": "f074bb790aa1c0e0",
+      "title": "Vocabulary PDF Import",
+      "source": "docs/features/vocabulary-pdf-import.md",
+      "chunkIndex": 5,
+      "content": "## Operations\n\nDatabase migration: `20260813143000_add_vocabulary_import_jobs`. Trên môi trường có migration history đồng bộ, áp dụng bằng `npx prisma migrate deploy` trước khi start worker.\n\nWorker chạy riêng với PM2:\n\n```bash\nnpm run vocabulary-import:worker\n```\n\nProduction process name: `funchinese-vocabulary-worker`. Worker hỗ trợ graceful `SIGINT`/`SIGTERM` và có thể chạy nhiều instance vì claim job dùng row locking.\n\nNginx SSE route phải tắt buffering:\n\n```nginx\nlocation ~ ^/api/admin/vocabulary-import/jobs/[^/]+/events$ {\n    proxy_pass http://localhost:3003;\n    proxy_http_version 1.1;\n    proxy_set_header Host $host;\n    proxy_set_header X-Real-IP $remote_addr;\n    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    proxy_set_header X-Forwarded-Proto $scheme;\n    proxy_buffering off;\n    proxy_cache off;\n    proxy_read_timeout 3600s;\n}\n```\n\nUseful logs:\n\n```bash\npm2 logs funchinese-vocabulary-worker --lines 100\n```\n\nWorker ghi structured JSON cho các event `vocabulary_import_started`, `vocabulary_import_completed`, `vocabulary_import_failed`, `vocabulary_import_cleanup` kèm `jobId`.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Operations"
+      }
+    },
+    {
+      "id": "fca42e75182e290df293",
+      "documentId": "f074bb790aa1c0e0",
+      "title": "Vocabulary PDF Import",
+      "source": "docs/features/vocabulary-pdf-import.md",
+      "chunkIndex": 6,
+      "content": "## Parser Rules\n\n- Chinese: có Unicode `U+3400–U+4DBF` hoặc `U+4E00–U+9FFF`.\n- Pinyin: mọi token phải là syllable Pinyin hợp lệ; hỗ trợ câu dài tới 80 âm tiết ở parser local trước khi AI chuẩn hóa.\n- Meaning: text còn lại sau khi bỏ label trang/template.\n- Một page có thể trả nhiều từ, cụm, câu và cấu trúc ngữ pháp. AI phải giữ nguyên câu hoàn chỉnh dù text layer xuống dòng.\n- Heuristic local chỉ tạo candidate ban đầu; DeepSeek là bước quyết định ranh giới và `contentType`, có raw page context để sửa việc ghép sai.\n- Preview cho phép teacher sửa nội dung, pinyin, nghĩa và loại learning item trước khi xác nhận.\n- Embedded images được hash; ảnh xuất hiện trên ít nhất 50% số page được xem là template/decorative và bị bỏ.\n- `pdf-parse` không cung cấp tọa độ text/image đáng tin cậy. Version này trả `x/y = null` và gán ảnh page-specific cho vocabulary chính của page để teacher review.\n- Worker yêu cầu `DEEPSEEK_API_KEY`. Có thể chọn model qua `DEEPSEEK_VOCABULARY_MODEL` (mặc định `deepseek-v4-flash`). Nếu DeepSeek lỗi, job chuyển `FAILED` và không hiển thị dữ liệu chưa tinh chỉnh như thể đã hoàn tất.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Parser Rules"
+      }
+    },
+    {
+      "id": "6599bfacbf90aa662c34",
+      "documentId": "f074bb790aa1c0e0",
+      "title": "Vocabulary PDF Import",
+      "source": "docs/features/vocabulary-pdf-import.md",
+      "chunkIndex": 7,
+      "content": "## Current Limitations\n\n- Không OCR page scan/image-only.\n- Chỉ hỗ trợ PDF; contract parser/import tách riêng để bổ sung PPT/PPTX sau.\n- Queue hiện dùng PostgreSQL polling mỗi giây, phù hợp lưu lượng admin hiện tại; chưa có priority/retry tự động.\n- Giới hạn 20 MB/100 vocabulary vẫn áp dụng.\n- Vocabulary phụ không có meaning được lưu chuỗi rỗng vì schema Vocabulary hiện yêu cầu `meaningVi`.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Current Limitations"
+      }
+    },
+    {
+      "id": "0016f0677875e70fb247",
+      "documentId": "e02a97f0e5da48c5",
+      "title": "Web Push Notifications",
+      "source": "docs/features/web-push-notifications.md",
+      "chunkIndex": 0,
+      "content": "## Web Push Notifications\n\nFunChinese dùng Firebase Cloud Messaging (FCM) để đưa các notification sẵn có ra thiết bị của học viên.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Web Push Notifications"
+      }
+    },
+    {
+      "id": "752373f1acb1c7e366b8",
+      "documentId": "e02a97f0e5da48c5",
+      "title": "Web Push Notifications",
+      "source": "docs/features/web-push-notifications.md",
+      "chunkIndex": 1,
+      "content": "## Luồng hoạt động\n\n1. Học viên mở menu thông báo và bấm **Bật thông báo trên thiết bị**.\n2. Browser xin quyền, đăng ký `firebase-messaging-sw.js`, lấy FCM token và gửi token về `POST /api/student/push-subscriptions`.\n3. Token được lưu theo user trong `push_subscriptions`; một user có thể có nhiều thiết bị.\n4. Khi server tạo notification chấm bài hoặc tiếp nhận góp ý, Firebase Admin gửi push đến toàn bộ token của user.\n5. Token hết hạn/không hợp lệ được tự xóa sau lần gửi thất bại.\n\nKhi học viên mở website với thông báo chưa đọc, linh vật gấu trúc hiển thị thông báo mới nhất trong\nbong bóng hội thoại. Học viên có thể mở/đánh dấu đã đọc, kéo linh vật sang vị trí khác hoặc ẩn linh vật\ntrong lần truy cập hiện tại. Việc ẩn không được lưu lâu dài nên lần truy cập đầy đủ sau linh vật xuất\nhiện lại bình thường.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Luồng hoạt động"
+      }
+    },
+    {
+      "id": "5dcc96c4bce51d671117",
+      "documentId": "e02a97f0e5da48c5",
+      "title": "Web Push Notifications",
+      "source": "docs/features/web-push-notifications.md",
+      "chunkIndex": 2,
+      "content": "## Cấu hình bắt buộc\n\n- Client build-time: `NEXT_PUBLIC_FIREBASE_VAPID_KEY`\n- Server runtime: `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`\n\nNếu thiếu cấu hình client, nút bật thông báo báo rõ VAPID key chưa được cấu hình. Nếu thiếu Firebase Admin credentials, notification trong app vẫn hoạt động và push được bỏ qua an toàn.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Cấu hình bắt buộc"
+      }
+    },
+    {
+      "id": "116e252afb86ae5aac80",
+      "documentId": "e02a97f0e5da48c5",
+      "title": "Web Push Notifications",
+      "source": "docs/features/web-push-notifications.md",
+      "chunkIndex": 3,
+      "content": "## Gửi thủ công từ Admin\n\n- Trang `/admin/notifications` thay mục thử nghiệm STT trên menu.\n- Admin tìm học viên theo tên/email, chọn tối đa 100 người, nhập tiêu đề, nội dung và đường dẫn nội bộ tùy chọn.\n- `POST /api/admin/notifications` kiểm tra role teacher, tạo notification trong app và gửi FCM đến các thiết bị đã đăng ký.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Gửi thủ công từ Admin"
+      }
+    }
+  ]
+}

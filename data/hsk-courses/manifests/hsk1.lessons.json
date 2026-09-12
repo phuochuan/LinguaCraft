@@ -1,0 +1,17 @@
+{
+  "course": {
+    "title": "HSK 1 - Giáo trình chuẩn",
+    "description": "Khóa học HSK 1 được seed từ giáo trình chuẩn.",
+    "hskLevel": "HSK1",
+    "sourceBook": "1. HSK 1 Sách giáo khoa .pdf"
+  },
+  "lessons": [
+    {
+      "lessonNumber": 1,
+      "title": "Bài 1: Cảm ơn bạn",
+      "titleChinese": "谢谢你",
+      "pages": "20-22",
+      "confidence": 0.8
+    }
+  ]
+}
