@@ -488,6 +488,8 @@ Existing Prisma migrations remain immutable history. SaaS support is introduced 
 
 ## 15. Implementation Slices
 
+The implementation slices below are summarized milestones. The dev-ready scope, schema changes, backfills, compatibility rules, verification, rollout, and exit criteria for each milestone are maintained in [SAAS_MVP_PLAN.md](./SAAS_MVP_PLAN.md).
+
 | Slice | Scope | Acceptance criteria |
 | --- | --- | --- |
 | 1 | Create `feat/saas-v2` in the same repository, create its deployment worktree, configure port `3005`, base path, and nginx skeleton | `main` remains deployed and available as V1; V2 health works directly and through `/v2` |
