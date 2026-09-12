@@ -30,8 +30,10 @@ The first implementation will use the following defaults:
 
 - V1 remains available at `/` and continues using the existing production processes and database.
 - V2 runs at `/v2` using a separate build, application process, database, and worker processes.
-- V2 development happens on `feat/saas-v2`, not directly on `main`.
-- V2 is checked out into a separate application directory; production source is not used as the development working tree.
+- V1 and V2 use the same GitHub repository and codebase; V2 is not a separate project.
+- V2 development happens on `feat/saas-v2`, while the currently operating V1 remains on `main`.
+- At deployment time, each branch has its own checkout/worktree or immutable release artifact so both versions can run simultaneously.
+- The live V1 checkout must never be switched from `main` to `feat/saas-v2` while V1 is serving production traffic.
 - A user identity may belong to multiple centers through memberships.
 - Center learning data and reporting are tenant-scoped to prevent cross-center data exposure.
 - FunChinese HSK content may be shared from a platform catalog.
@@ -43,9 +45,10 @@ The first implementation will use the following defaults:
 
 | Component | V1 production | SaaS V2 |
 | --- | --- | --- |
+| GitHub repository | `phanphuochuan/funchinese` | `phanphuochuan/funchinese` |
 | Public path | `/` | `/v2` |
 | Git branch | `main` | `feat/saas-v2` |
-| Application directory | `/root/funchinese-production` | `/root/funchinese-v2` |
+| Deployment checkout/worktree | `/root/funchinese-production` | `/root/funchinese-v2` |
 | Application port | `3004` | `3005` |
 | PostgreSQL database | `funchinese_production` | `funchinese_saas_v2` |
 | Application process | `funchinese-production` | `funchinese-v2` |
@@ -62,15 +65,30 @@ v2/centers/{centerId}/...
 
 A dedicated V2 bucket is preferred when available.
 
+The two deployment directories are two checked-out branches of the same repository, not independent projects:
+
+```text
+GitHub: phanphuochuan/funchinese
+├── main
+│   └── /root/funchinese-production -> port 3004 -> /
+└── feat/saas-v2
+    └── /root/funchinese-v2 -> port 3005 -> /v2
+```
+
+A Git branch cannot run by itself, and one mutable working tree cannot have two branches checked out at the same time. The separate V2 worktree or release artifact is therefore a runtime-isolation requirement. It prevents a V2 checkout, build, dependency install, or worker restart from changing the files used by V1.
+
 ## 4. Git And Release Workflow
 
-1. Create `feat/saas-v2` from the current `main` commit.
-2. Push the branch to GitHub immediately.
-3. Clone or check out the branch into `/root/funchinese-v2`.
-4. Keep `.next`, runtime job files, environment files, and uploads isolated inside the V2 environment.
-5. Implement the plan as small, reviewable commits or pull requests.
-6. Build and test V2 without restarting any V1 process.
-7. Merge to `main` only after V2 is ready to replace or become the primary application.
+1. Keep `/root/funchinese-production` checked out on `main` for the currently operating V1.
+2. Create `feat/saas-v2` from the current `main` commit and push it to the same GitHub repository.
+3. Create a second checkout/worktree for `feat/saas-v2`, initially planned at `/root/funchinese-v2`.
+4. Develop, build, and deploy V2 only from the V2 worktree.
+5. Keep `.next`, runtime job files, environment files, and uploads isolated per deployment.
+6. Implement the plan as small, reviewable commits or pull requests on `feat/saas-v2`.
+7. Build and test V2 without switching the V1 checkout or restarting any V1 process.
+8. Merge to `main` only after V2 is ready to replace or become the primary application.
+
+Switching `/root/funchinese-production` directly to `feat/saas-v2` is not part of the deployment workflow because it would leave the V1 process dependent on files from the wrong branch after a restart.
 
 Production deployments must continue to follow `docs/DEVELOPMENT_AGENT.md`. V1 and V2 must always be addressed by explicit PM2 process names.
 
@@ -374,7 +392,7 @@ The reminder worker will become tenant-aware and check both center membership an
 
 | Slice | Scope | Acceptance criteria |
 | --- | --- | --- |
-| 1 | Create branch, V2 directory, port `3005`, base path, and nginx skeleton | V1 remains available; V2 health endpoint works directly and through `/v2` |
+| 1 | Create `feat/saas-v2` in the same repository, create its deployment worktree, configure port `3005`, base path, and nginx skeleton | `main` remains deployed and available as V1; V2 health works directly and through `/v2` |
 | 2 | URL helpers, Auth.js URL/cookies, PWA, Firebase, notification links, and Deepgram callbacks | No V2 browser or callback request is sent to a V1 route |
 | 3 | V2 database, `Center`, memberships, platform roles, Legacy Center, and backfill | Every imported tenant-owned record is attributable to the Legacy Center |
 | 4 | Tenant context, permission helpers, active-center selection, and audit foundation | Automated tests prove Center A cannot read or mutate Center B |
