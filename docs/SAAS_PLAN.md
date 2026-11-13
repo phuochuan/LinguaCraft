@@ -1,7 +1,7 @@
 # FunChinese SaaS V2 Plan
 
 Status: Proposed  
-Last updated: 2026-09-12  
+Last updated: 2026-11-13
 Target branch: `feat/saas-v2`
 
 ## 1. Objective
@@ -445,6 +445,35 @@ The reminder worker will become tenant-aware and check both center membership an
 
 SaaS V2 is an additive tenant-aware evolution of the existing product, not a rewrite. The implementation should retain tested business behavior and introduce tenant context at authorization, persistence, storage, and background-job boundaries.
 
+### UI reuse decision
+
+The existing V1 admin and student UI is the canonical presentation layer for equivalent V2 workflows. V2 must not create a parallel copy of a page merely because the request is tenant-aware. The default implementation sequence for an existing workflow is:
+
+1. keep the current visual structure, interaction states, form behavior, and responsive styling;
+2. extract reusable presentation from the existing route only when the route currently mixes UI with data access;
+3. keep App Router pages thin and compose the shared presentation with an application-aware data/action adapter;
+4. make links, client API calls, assets, callbacks, and logout behavior use the centralized application-path helpers;
+5. enforce center context, membership, permission, entitlement, and ownership on the server before returning data or accepting a mutation.
+
+The V2 build uses the same App Router route tree with the build-time `/v2` base path. Do not create a mirrored `src/app/v2/**` page tree. For example, the canonical `/admin/classes` route is served as `/admin/classes` by V1 and `/v2/admin/classes` by the V2 build. Route modules must not import another route's `page.tsx`; reusable presentation belongs under a feature or component module.
+
+Recommended shape for a reused feature:
+
+```text
+src/features/assignments/
+  contracts.ts
+  AssignmentListView.tsx       shared presentation and interaction states
+  assignment-client.ts         application-path-aware browser calls
+  assignment-repository.ts     server-side tenant-aware data access
+
+src/app/admin/assignments/page.tsx
+  thin route composition
+```
+
+The exact folder names may follow nearby conventions, but the boundary is required: presentation does not decide tenant ownership, and repositories/services do not duplicate presentation.
+
+New presentation is justified only when the product workflow does not exist in V1 or materially differs in V2. Initial examples are the active-center selector, membership/role management, multiple class staff, center feature and limit management, platform audit views, and the superadmin portal. Even these screens reuse existing UI primitives, theme tokens, tables, dialogs, form controls, loading states, and error patterns.
+
 ### Reuse with little or no change
 
 - flashcard scheduling and review-state calculations;
@@ -455,7 +484,7 @@ SaaS V2 is an additive tenant-aware evolution of the existing product, not a rew
 - exam contracts, parsing, answer validation, scoring, and transformation logic;
 - vocabulary PDF parsing, validation, refinement, and error types;
 - static AI-knowledge retrieval and generated documentation index;
-- shared UI primitives and focused regression tests for pure domain behavior.
+- shared UI primitives, theme tokens, presentational components, interaction states, and focused regression tests for pure domain behavior.
 
 ### Reuse behind tenant-aware adapters
 
@@ -471,6 +500,8 @@ SaaS V2 is an additive tenant-aware evolution of the existing product, not a rew
 
 These components retain their core implementation but receive explicit `centerId`, membership, permission, feature, storage-prefix, and application-base-path context where applicable.
 
+For UI workflows in this category, reuse means reusing the existing view and changing the boundary behind it. It does not mean letting V2 call an unscoped V1 API. Existing client pages that combine JSX, hard-coded `fetch("/api/...")`, and navigation should be split incrementally when their owning MVP is implemented; a broad UI rewrite is not a prerequisite.
+
 ### Replace or refactor before multi-center access
 
 - global `student`/`teacher` role checks as the center authorization boundary;
@@ -485,6 +516,15 @@ These components retain their core implementation but receive explicit `centerId
 - global account, session, feedback, notification, progress, and reporting aggregates where center ownership is required.
 
 Existing Prisma migrations remain immutable history. SaaS support is introduced through additive migrations, backfills, compatibility defaults, and later cleanup migrations after V1 retirement.
+
+### UI reuse acceptance criteria
+
+- Equivalent V1 and V2 workflows use one canonical presentational implementation rather than copied page JSX.
+- V1 retains its current routes, behavior, and visual states after presentation extraction.
+- V2 links, API calls, assets, logout, callbacks, and notification targets remain under `/v2` where applicable.
+- Navigation is generated from the active membership's permissions and center entitlements; hiding an item never replaces API authorization.
+- A shared UI rendered for Center A cannot obtain, submit, or infer Center B data, including when a foreign ID is supplied manually.
+- V2-specific additions are passed as explicit capabilities, props, or composed subcomponents instead of forking the entire legacy view.
 
 ## 15. Implementation Slices
 

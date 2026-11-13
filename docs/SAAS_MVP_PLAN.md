@@ -2,7 +2,7 @@
 
 Status: Proposed
 
-Last updated: 2026-09-12
+Last updated: 2026-11-13
 
 Target branch: `feat/saas-v2`
 
@@ -20,6 +20,8 @@ The sequence is intentionally expand-first:
 4. enable the new behavior behind a server-side gate;
 5. add constraints only after verification;
 6. defer destructive cleanup until V1 is retired.
+
+UI delivery is reuse-first. Existing V1 admin and student presentation remains the canonical UI for equivalent V2 workflows. Implementing an MVP must not create a copied V2 page tree or rewrite an existing screen solely to add tenant support. Extract the existing presentation when needed, then connect it to application-path-aware clients and tenant-aware server adapters. Create new screens only for genuinely new SaaS workflows such as center selection, memberships, entitlements, audit, and superadmin operations.
 
 No MVP may rely on UI filtering for tenant isolation. Every protected API, database query, presigned object operation, and worker execution must resolve and enforce center context on the server.
 
@@ -84,6 +86,7 @@ GAMIFICATION
 - Center A versus Center B API isolation tests for every newly tenant-enabled resource.
 - `git diff --check` and review of intended files only.
 - Production database backup verification before each migration batch.
+- For UI-bearing MVPs, verify that equivalent V1/V2 routes share canonical presentation, V1 visual/interaction behavior is preserved, and V2 browser traffic does not escape `/v2`.
 
 ## 3. MVP 0 — Parallel V2 Runtime
 
@@ -98,6 +101,8 @@ An authenticated V2 shell runs at `/v2` without changing the V1 build, process, 
 - Make `next.config.ts` read an explicit build-time V2 base path and port-specific environment.
 - Add centralized helpers such as `appPath`, `apiPath`, `absoluteAppUrl`, and `stripAppBasePath`.
 - Replace raw root paths used by login/logout, client `fetch`, redirects, image sources, manifest, Firebase service-worker registration, notification links, and callback URLs.
+- Keep the existing App Router page tree canonical; do not add a mirrored `src/app/v2/**` tree. The V2 build-time base path exposes those routes below `/v2`.
+- Reuse the current landing, login, admin, and student visual primitives where applicable. Add only the V2 wrapper/state needed for isolated cookies, base-path-safe navigation, and later center context.
 - Give V2 Auth.js cookies distinct names and `Path=/v2`; preserve the current credentials/password/session behavior.
 - Make activity-path classification understand `/v2` without changing stored V1 paths.
 - Add `GET /api/health` with application version, commit, database connectivity, and no secret values.
@@ -295,6 +300,7 @@ Seed all feature keys in an idempotent script. Seed Legacy Center with all curre
 - Implement center settings and theme without using global `AppSetting`.
 - Add summary counts only from tenant-aware queries.
 - Audit every center, owner, feature, limit, and setting mutation.
+- Reuse existing admin shell, table, form, dialog, theme, loading, and error components. The superadmin information architecture is new, but its generic presentation primitives must not be duplicated.
 - Add shared feature services:
 
 ```text
@@ -376,6 +382,7 @@ ClassStaffRole: LEAD_TEACHER | ASSISTANT_TEACHER
 - Tenant-scope class list/detail/create/update/close/delete.
 - Tenant-scope member, schedule, session-exception, lesson timeline, supplementary-course, and join-code operations through the class.
 - Add multiple teacher UI through `ClassStaff`.
+- Retain the current accounts, classes, schedules, and class-detail presentation where the workflow is equivalent. Extract shared views from route files and inject membership-aware fields/actions rather than copying the pages into a V2 module.
 - Make public join-code preview expose the minimum information and resolve exactly one active class.
 - On joining, create/activate the STUDENT membership when policy permits, then create `ClassMember` in the same transaction.
 - Introduce permissions such as:
@@ -443,6 +450,7 @@ Assignment children inherit center ownership through `Assignment`. Add denormali
 ### Development scope
 
 - Tenant-scope assignment CRUD, assignees, question attachment, submissions, and grading.
+- Reuse the current teacher assignment, student assignment, submission, and grading views behind tenant-aware clients/repositories; add center-specific states as composed capabilities instead of page forks.
 - Verify class membership before assigning or submitting.
 - Record grader membership as well as the existing legacy `teacherId` when necessary for audit.
 - Record non-legacy assignment rewards as idempotent `CenterXpEvent` rows; MVP 6 projects them into center stats. Do not mutate a non-legacy user's global V1 XP.
@@ -508,6 +516,7 @@ Chapters, lessons, lesson vocabulary, exam revisions/assets/questions, and other
 ### Development scope
 
 - Create platform content management permission separate from center admin.
+- Reuse the current course, lesson, vocabulary, question, AI-question, and exam editors. Add ownership/visibility indicators and clone actions to the shared views; do not build separate center editor copies.
 - Tenant-scope course, chapter, lesson, vocabulary, question, AI-question, and exam editors.
 - Center catalog queries return `PLATFORM_SHARED` plus the active center's `CENTER_PRIVATE` content.
 - Shared records are read-only for centers.
@@ -599,6 +608,7 @@ During parallel operation, Legacy Center V1 remains authoritative for V1 progres
 ### Development scope
 
 - Add `src/lib/saas/progress-repository.ts` so existing pure learning algorithms remain unchanged.
+- Reuse the current student dashboard, course, lesson, flashcard, quiz, practice, Hanzi, and leaderboard presentation with membership-scoped data adapters.
 - Route V2 lesson completion, last-viewed, flashcard, quiz, practice, XP, streak, badge, dashboard, and leaderboard operations through membership-scoped repositories.
 - Do not update `User.xp` for a non-legacy V2 center action.
 - Update class leaderboard to use membership/class-center progress while retaining current pure ranking logic.
