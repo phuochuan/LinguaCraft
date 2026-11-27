@@ -69,7 +69,8 @@ the hidden state is deliberately not persisted, so a later full visit shows the 
 Teachers can configure **Cài đặt → Chatbox · Ảnh và câu chào** at `/admin/settings`:
 
 - Upload a PNG, JPEG, WebP, or GIF mascot (up to 5 MB), or restore the default panda.
-- Enter a Chinese slogan (1–300 characters), preview the image/text, and listen at 1.3×.
+- Enter a Chinese slogan (1–300 characters), preview the same portrait frame and greeting shown to students, and listen at the selected speed.
+- The full mascot image fits inside an 88×112 px portrait frame without cropping or stretching. The greeting stays inside the viewport while dragging or resizing.
 - Saving creates/reuses Azure Chinese TTS audio before updating settings. TTS failure leaves the current settings unchanged.
 
 `AppSetting.chatbotImageKey`, `chatbotSlogan`, and `chatbotAudioKey` store shared settings.
@@ -81,7 +82,10 @@ requires the teacher role and multipart fields `slogan`, optional `image`, and o
 Omitting `image` preserves the existing mascot; reset restores the bundled panda. Existing objects are not deleted.
 
 On each fresh widget mount (full visit/reload in the existing student and teacher areas), the greeting
-appears in a speech bubble and attempts playback at `HTMLAudioElement.playbackRate = 1.3`.
+appears in a speech bubble and attempts playback at **0.85×** by default (slower than normal speech).
+Both admin preview and student playback use the same speed helper, setting `defaultPlaybackRate`,
+`playbackRate`, and pitch preservation. Students can choose 0.7×, 0.85×, 1×, or 1.3× directly in the greeting.
+Changing speed updates the current audio without replaying the greeting. Replay and metadata loading retain the selected speed.
 If autoplay is blocked, playback retries after a pointer/keyboard interaction; a replay button is also available.
 Closing the greeting or hiding the mascot stops its audio. Client navigation within a mounted layout does
 not repeat the greeting. Closing the greeting reveals the existing unread-notification bubble.

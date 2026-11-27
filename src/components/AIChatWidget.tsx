@@ -4,7 +4,9 @@ import Image from "next/image";
 import { CornerDownLeft, EyeOff, Grip, Minus, RotateCcw, Send, Trash2, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { apiPath, appPath } from "@/lib/app-url";
-import { DEFAULT_CHATBOT_IMAGE, type ChatbotConfig } from "@/lib/chatbot-config";
+import { DEFAULT_CHATBOT_IMAGE, DEFAULT_CHATBOT_PLAYBACK_RATE, type ChatbotConfig } from "@/lib/chatbot-config";
+import { configureChatbotAudio } from "@/lib/chatbot-audio";
+import { ChatbotSpeedSelect } from "@/components/ChatbotSpeedSelect";
 
 type Source = { title: string; source: string; chunkId: string; section: string };
 type Message = { id: string; role: "user" | "assistant"; content: string; sources?: Source[] };
@@ -39,21 +41,39 @@ export default function AIChatWidget() {
   const [greetingVisible, setGreetingVisible] = useState(true);
   const [audioError, setAudioError] = useState("");
   const greetingAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [playbackRate, setPlaybackRate] = useState(DEFAULT_CHATBOT_PLAYBACK_RATE);
+  const playbackRateRef = useRef(DEFAULT_CHATBOT_PLAYBACK_RATE);
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [notification, setNotification] = useState<NotificationItem | null>(null);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const launcherRef = useRef<HTMLDivElement>(null);
+  const launcherButtonRef = useRef<HTMLButtonElement>(null);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
     startY: number;
     originLeft: number;
     originTop: number;
+    width: number;
+    height: number;
     moved: boolean;
   } | null>(null);
 
   useEffect(() => { setConversationId(newConversationId()); }, []);
+  useEffect(() => {
+    const resize = () => {
+      setViewport({ width: window.innerWidth, height: window.innerHeight });
+      setPosition((current) => current ? {
+        left: Math.min(Math.max(8, current.left), window.innerWidth - 96),
+        top: Math.min(Math.max(8, current.top), window.innerHeight - 120),
+      } : null);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
@@ -75,7 +95,9 @@ export default function AIChatWidget() {
     if (!config?.audioUrl || hidden || !greetingVisible) return;
     const audio = new Audio(config.audioUrl);
     greetingAudioRef.current = audio;
-    audio.playbackRate = 1.3;
+    const applyRate = () => configureChatbotAudio(audio, playbackRateRef.current);
+    applyRate();
+    audio.addEventListener("loadedmetadata", applyRate);
     let disposed = false;
     let started = false;
     let attempting = false;
@@ -83,6 +105,7 @@ export default function AIChatWidget() {
       if (disposed || started || attempting) return;
       attempting = true;
       try {
+        applyRate();
         await audio.play();
         if (disposed) audio.pause();
         else { started = true; setAudioError(""); }
@@ -99,6 +122,7 @@ export default function AIChatWidget() {
     window.addEventListener("keydown", retry);
     return () => {
       disposed = true; audio.pause();
+      audio.removeEventListener("loadedmetadata", applyRate);
       if (greetingAudioRef.current === audio) greetingAudioRef.current = null;
       window.removeEventListener("pointerdown", retry);
       window.removeEventListener("keydown", retry);
@@ -180,9 +204,11 @@ export default function AIChatWidget() {
       startY: event.clientY,
       originLeft: rect.left,
       originTop: rect.top,
+      width: rect.width,
+      height: rect.height,
       moved: false,
     };
-    event.currentTarget.setPointerCapture(event.pointerId);
+    launcherButtonRef.current?.setPointerCapture(event.pointerId);
   }
 
   function moveDrag(event: React.PointerEvent<HTMLDivElement>) {
@@ -193,21 +219,35 @@ export default function AIChatWidget() {
     if (Math.abs(deltaX) + Math.abs(deltaY) > 6) drag.moved = true;
     if (!drag.moved) return;
     setPosition({
-      left: Math.min(Math.max(8, drag.originLeft + deltaX), window.innerWidth - 72),
-      top: Math.min(Math.max(8, drag.originTop + deltaY), window.innerHeight - 72),
+      left: Math.min(Math.max(8, drag.originLeft + deltaX), window.innerWidth - drag.width - 8),
+      top: Math.min(Math.max(8, drag.originTop + deltaY), window.innerHeight - drag.height - 8),
     });
   }
 
   function finishDrag(event: React.PointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    event.currentTarget.releasePointerCapture(event.pointerId);
+    if (launcherButtonRef.current?.hasPointerCapture(event.pointerId)) {
+      launcherButtonRef.current.releasePointerCapture(event.pointerId);
+    }
     window.setTimeout(() => { dragRef.current = null; }, 0);
   }
 
   if (hidden) return null;
 
-  const bubbleOnRight = position ? position.left < 320 : false;
+  const launcherLeft = position?.left ?? viewport.width - (viewport.width >= 640 ? 24 : 12) - 88;
+  const launcherTop = position?.top ?? viewport.height - (viewport.width >= 640 ? 24 : 80) - 112;
+  const bubbleWidth = Math.min(320, viewport.width - 24);
+  const bubbleLeft = Math.min(Math.max(12, launcherLeft + 88 - bubbleWidth), viewport.width - bubbleWidth - 12);
+  const bubbleBelow = position !== null && launcherTop < (viewport.height - 112) / 2;
+  const bubbleSpace = bubbleBelow ? viewport.height - launcherTop - 136 : launcherTop - 24;
+  const greetingTextMaxHeight = Math.max(40, Math.min(viewport.height * 0.3, bubbleSpace - 112));
+  const bubbleStyle: React.CSSProperties | undefined = viewport.width ? {
+    position: "fixed", left: bubbleLeft, right: "auto", width: bubbleWidth,
+    ...(bubbleBelow ? { top: launcherTop + 124, bottom: "auto" } : { bottom: viewport.height - launcherTop + 12, top: "auto" }),
+  } : undefined;
+  const arrowStyle: React.CSSProperties = { left: Math.min(Math.max(16, launcherLeft + 44 - bubbleLeft - 8), bubbleWidth - 32) };
+  const bubbleClassName = "absolute bottom-[calc(100%+12px)] right-0 w-[min(20rem,calc(100vw-1.5rem))] rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4 shadow-xl";
   const mascotUrl = config?.imageUrl || appPath(DEFAULT_CHATBOT_IMAGE);
 
   return (
@@ -218,11 +258,11 @@ export default function AIChatWidget() {
     >
       <section
         aria-label="FunChinese AI - Trợ lý thông tin"
-        className={`fixed bottom-24 left-3 right-3 flex h-[min(72vh,620px)] origin-bottom-right flex-col overflow-hidden rounded-3xl border border-outline-variant/20 bg-surface-container-lowest shadow-2xl transition duration-200 sm:bottom-24 sm:left-auto sm:right-6 sm:w-[390px] ${open ? "pointer-events-auto translate-y-0 scale-100 opacity-100" : "pointer-events-none translate-y-3 scale-95 opacity-0"}`}
+        className={`fixed bottom-[204px] left-3 right-3 flex h-[min(620px,calc(100dvh-220px))] origin-bottom-right flex-col overflow-hidden rounded-3xl border border-outline-variant/20 bg-surface-container-lowest shadow-2xl transition duration-200 sm:bottom-[148px] sm:left-auto sm:right-6 sm:h-[min(620px,calc(100dvh-164px))] sm:w-[390px] ${open ? "pointer-events-auto translate-y-0 scale-100 opacity-100" : "pointer-events-none translate-y-3 scale-95 opacity-0"}`}
       >
         <header className="flex items-center gap-3 border-b border-outline-variant/20 bg-primary px-4 py-3 text-on-primary">
-          <div className="rounded-full bg-white/95 p-1">
-            <Image src={mascotUrl} unoptimized alt="Linh vật FunChinese AI" width={42} height={42} className="h-10 w-10 object-contain" />
+          <div className="flex h-14 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1">
+            <Image src={mascotUrl} unoptimized alt="Linh vật FunChinese AI" width={48} height={56} className="h-full w-full object-contain" />
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="font-extrabold">FunChinese AI</h2>
@@ -299,22 +339,28 @@ export default function AIChatWidget() {
       </section>
 
       {config && greetingVisible && !open && (
-        <div className={`absolute bottom-[76px] w-[min(18rem,calc(100vw-1rem))] rounded-2xl border border-amber-300/50 bg-surface-container-lowest p-4 shadow-2xl ${bubbleOnRight ? "left-0" : "right-0"}`} aria-live="polite">
+        <div className={bubbleClassName} style={bubbleStyle} aria-label="Câu chào FunChinese AI" aria-live="polite">
           <button type="button" aria-label="Đóng câu chào" onClick={() => setGreetingVisible(false)} className="absolute right-2 top-2 rounded-full p-1 text-on-surface-variant hover:bg-surface-container"><X className="h-4 w-4" /></button>
-          <p lang="zh-CN" className="whitespace-pre-wrap break-words pr-5 text-sm leading-relaxed text-on-surface">{config.slogan}</p>
-          {config.audioUrl && <button type="button" onClick={() => {
+          <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-primary">FunChinese chào bạn</p>
+          <p lang="zh-CN" style={{ maxHeight: greetingTextMaxHeight }} className="overflow-y-auto whitespace-pre-wrap break-words pr-5 text-base leading-7 text-on-surface">{config.slogan}</p>
+          {config.audioUrl && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant/15 pt-3"><button type="button" onClick={() => {
             const audio = greetingAudioRef.current;
             if (!audio) return;
+            configureChatbotAudio(audio, playbackRateRef.current);
             audio.currentTime = 0;
             void audio.play().then(() => setAudioError("")).catch(() => setAudioError("Không phát được câu chào. Vui lòng tải lại trang."));
-          }} className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary"><Volume2 className="h-4 w-4" /> Nghe lại · 1.3×</button>}
+          }} className="inline-flex items-center gap-1.5 py-1.5 text-xs font-bold text-primary"><Volume2 className="h-4 w-4" /> Nghe lại</button>
+          <ChatbotSpeedSelect value={playbackRate} onChange={(rate) => {
+            setPlaybackRate(rate); playbackRateRef.current = rate;
+            if (greetingAudioRef.current) configureChatbotAudio(greetingAudioRef.current, rate);
+          }} /></div>}
           {audioError && <p role="status" className="mt-2 text-xs text-error">{audioError}</p>}
-          <span className={`absolute -bottom-2 h-4 w-4 rotate-45 border-b border-r border-amber-300/50 bg-surface-container-lowest ${bubbleOnRight ? "left-6" : "right-6"}`} />
+          <span style={arrowStyle} className={`absolute h-4 w-4 rotate-45 border-outline-variant/20 bg-surface-container-lowest ${bubbleBelow ? "-top-2 border-l border-t" : "-bottom-2 border-b border-r"}`} />
         </div>
       )}
 
       {notification && !open && (!config || !greetingVisible) && (
-        <div className={`absolute bottom-[76px] w-[min(18rem,calc(100vw-1rem))] rounded-2xl border border-amber-300/50 bg-surface-container-lowest p-4 shadow-2xl ${bubbleOnRight ? "left-0" : "right-0"}`}>
+        <div className={bubbleClassName} style={bubbleStyle}>
           <button
             type="button"
             aria-label="Đóng lời nhắc thông báo"
@@ -335,7 +381,7 @@ export default function AIChatWidget() {
           >
             {notification.link?.startsWith("/") ? "Xem chi tiết" : "Đã hiểu"}
           </button>
-          <span className={`absolute -bottom-2 h-4 w-4 rotate-45 border-b border-r border-amber-300/50 bg-surface-container-lowest ${bubbleOnRight ? "left-6" : "right-6"}`} />
+          <span style={arrowStyle} className={`absolute h-4 w-4 rotate-45 border-outline-variant/20 bg-surface-container-lowest ${bubbleBelow ? "-top-2 border-l border-t" : "-bottom-2 border-b border-r"}`} />
         </div>
       )}
 
@@ -347,16 +393,16 @@ export default function AIChatWidget() {
         onPointerCancel={finishDrag}
       >
         <button
+          ref={launcherButtonRef}
           onClick={() => {
             if (dragRef.current?.moved) return;
             setOpen((value) => !value);
           }}
           aria-label={open ? "Đóng FunChinese AI" : "Mở FunChinese AI"}
           aria-expanded={open}
-          className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-amber-500 shadow-xl ring-4 ring-white/80 transition duration-200 hover:scale-105 focus:outline-none focus-visible:ring-primary"
+          className="relative flex h-28 w-[88px] items-center justify-center overflow-hidden rounded-2xl border border-outline-variant/20 bg-white p-1 shadow-xl transition duration-200 hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          {open ? <X className="h-7 w-7 text-amber-950" /> : <Image src={mascotUrl} unoptimized alt="" width={60} height={60} priority={false} className="h-[58px] w-[58px] object-contain transition-transform duration-500 group-hover:rotate-3" />}
-          {!open && <span className="absolute inset-0 -z-10 animate-ping rounded-full bg-amber-400/20 [animation-duration:3s]" />}
+          {open ? <X className="h-7 w-7 text-primary" /> : <Image src={mascotUrl} unoptimized draggable={false} alt="" width={80} height={104} priority={false} className="h-full w-full object-contain" />}
         </button>
         <span className="pointer-events-none absolute -left-1 -top-1 rounded-full bg-on-surface/75 p-1 text-inverse-on-surface opacity-0 transition-opacity group-hover:opacity-100" title="Kéo để di chuyển">
           <Grip className="h-3 w-3" />

@@ -3,7 +3,9 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { apiPath, appPath } from "@/lib/app-url";
-import { DEFAULT_CHATBOT_IMAGE, DEFAULT_CHATBOT_SLOGAN, type ChatbotConfig } from "@/lib/chatbot-config";
+import { DEFAULT_CHATBOT_IMAGE, DEFAULT_CHATBOT_SLOGAN, DEFAULT_CHATBOT_PLAYBACK_RATE, type ChatbotConfig } from "@/lib/chatbot-config";
+import { configureChatbotAudio } from "@/lib/chatbot-audio";
+import { ChatbotSpeedSelect } from "@/components/ChatbotSpeedSelect";
 
 export function ChatbotSettings() {
   const [config, setConfig] = useState<ChatbotConfig | null>(null);
@@ -15,6 +17,8 @@ export function ChatbotSettings() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [playbackRate, setPlaybackRate] = useState(DEFAULT_CHATBOT_PLAYBACK_RATE);
+  const playbackRateRef = useRef(DEFAULT_CHATBOT_PLAYBACK_RATE);
   const fileRef = useRef<HTMLInputElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -44,7 +48,6 @@ export function ChatbotSettings() {
     audioRef.current?.pause();
     const audio = new Audio();
     audioRef.current = audio;
-    audio.playbackRate = 1.3;
     try {
       const response = await fetch(apiPath("/api/admin/questions/generate-audio"), {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: slogan.trim() }),
@@ -52,6 +55,8 @@ export function ChatbotSettings() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Không tạo được giọng đọc");
       audio.src = data.url;
+      configureChatbotAudio(audio, playbackRateRef.current);
+      audio.addEventListener("loadedmetadata", () => configureChatbotAudio(audio, playbackRateRef.current), { once: true });
       await audio.play();
     } catch { setError("Không phát được giọng đọc. Vui lòng thử lại."); }
     finally { setBusy(false); }
@@ -79,13 +84,19 @@ export function ChatbotSettings() {
   return (
     <section className="rounded-2xl border border-outline-variant/10 bg-surface-container-lowest p-6 text-on-surface">
       <h2 className="font-bold">Chatbox · Ảnh và câu chào</h2>
-      <p className="mt-1 text-sm text-on-surface-variant">Hiện câu chào mỗi lần người dùng truy cập. Giọng tiếng Trung, tốc độ 1.3×.</p>
+      <p className="mt-1 text-sm text-on-surface-variant">Hiện câu chào mỗi lần người dùng truy cập. Giọng tiếng Trung đọc chậm mặc định 0.85×; học sinh có thể tự chọn tốc độ.</p>
       {loading ? <p className="mt-4">Đang tải...</p> : (
         <form onSubmit={save} className="mt-5 space-y-4">
           <fieldset disabled={busy || !config} className="space-y-4 disabled:opacity-60">
-            <div className="flex items-center gap-4 rounded-2xl bg-surface-container p-4">
-              <Image src={imageUrl} unoptimized width={80} height={80} alt="Ảnh chatbox xem trước" className="h-20 w-20 shrink-0 object-contain" />
-              <p lang="zh-CN" className="whitespace-pre-wrap break-words text-sm">{slogan}</p>
+            <div className="rounded-2xl border border-outline-variant/15 bg-surface-container p-4">
+              <p className="text-xs font-semibold text-on-surface-variant">Xem trước trên trang học sinh</p>
+              <div className="ml-auto mt-4 w-full max-w-xs rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4 shadow-sm">
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-primary">FunChinese chào bạn</p>
+                <p lang="zh-CN" className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-base leading-7">{slogan}</p>
+              </div>
+              <div className="ml-auto mt-3 flex h-28 w-[88px] items-center justify-center overflow-hidden rounded-2xl border border-outline-variant/20 bg-white p-1 shadow-sm">
+                <Image src={imageUrl} unoptimized width={80} height={104} alt="Ảnh chatbox xem trước" className="h-full w-full object-contain" />
+              </div>
             </div>
             <label className="block text-sm font-semibold">Ảnh chatbox
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="mt-2 block w-full text-sm" onChange={(event) => {
@@ -97,7 +108,7 @@ export function ChatbotSettings() {
                 setImage(file); setResetImage(false); setError(""); setNotice("");
               }} />
             </label>
-            <p className="text-xs text-on-surface-variant">PNG, JPG, WebP hoặc GIF, tối đa 5 MB. Nên dùng ảnh vuông, nền trong suốt.</p>
+            <p className="text-xs text-on-surface-variant">PNG, JPG, WebP hoặc GIF, tối đa 5 MB. Ảnh dọc, vuông hoặc ngang đều được giữ nguyên tỷ lệ, không cắt ảnh.</p>
             <button type="button" className="text-sm font-semibold text-primary" onClick={() => {
               setImage(null); setResetImage(true); setNotice(""); if (fileRef.current) fileRef.current.value = "";
             }}>Dùng lại gấu trúc mặc định</button>
@@ -105,8 +116,9 @@ export function ChatbotSettings() {
               <textarea required maxLength={300} rows={3} value={slogan} onChange={(event) => { setSlogan(event.target.value); setNotice(""); }} className="mt-2 block w-full rounded-xl border border-outline-variant/30 bg-surface p-3 font-normal" />
             </label>
             <p className="text-xs text-on-surface-variant">{slogan.length}/300 ký tự. Nếu trình duyệt chặn tự phát, câu chào sẽ phát sau thao tác đầu tiên.</p>
-            <div className="flex gap-3">
-              <button type="button" disabled={!slogan.trim()} onClick={() => void listen()} className="rounded-xl border border-outline-variant/30 px-4 py-2 text-sm font-bold disabled:opacity-40">Nghe thử 1.3×</button>
+            <div className="flex flex-wrap items-center gap-3">
+              <ChatbotSpeedSelect value={playbackRate} onChange={(rate) => { setPlaybackRate(rate); playbackRateRef.current = rate; if (audioRef.current) configureChatbotAudio(audioRef.current, rate); }} />
+              <button type="button" disabled={!slogan.trim()} onClick={() => void listen()} className="rounded-xl border border-outline-variant/30 px-4 py-2 text-sm font-bold disabled:opacity-40">Nghe thử {playbackRate}×</button>
               <button type="submit" className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary">{busy ? "Đang xử lý..." : "Lưu chatbox"}</button>
             </div>
           </fieldset>
