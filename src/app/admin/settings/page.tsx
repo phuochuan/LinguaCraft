@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useAdminTheme, THEME_PALETTES, type ThemeName } from '@/hooks/useAdminTheme';
 import { Check } from 'lucide-react';
+import { ChatbotSettings } from '@/components/ChatbotSettings';
 
 const THEMES: { key: ThemeName; label: string; preview: string; previewText: string }[] = [
   { key: 'red',    label: 'Đỏ đậm',   preview: '#7C0000', previewText: '#ffdada' },
@@ -19,6 +20,7 @@ export default function AdminSettingsPage() {
     <div className="p-4 md:p-6 max-w-2xl mx-auto space-y-6">
       <PageHeader />
       <ThemeSection />
+      <ChatbotSettings />
     </div>
   );
 }

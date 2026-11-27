@@ -1233,6 +1233,9 @@ model AppSetting {
   id        String   @id @default("global") // single-row key
   theme     String   @default("red") // primary color: "red" | "blue" | "green" | "purple" | "orange" | "teal" | "pink"
   themeMode String   @default("light") // "light" | "dark" | "system"
+  chatbotImageKey String?
+  chatbotSlogan String @default("你好！每天进步一点点，一起快乐学中文！")
+  chatbotAudioKey String?
   updatedAt DateTime @updatedAt
 
   @@map("app_settings")

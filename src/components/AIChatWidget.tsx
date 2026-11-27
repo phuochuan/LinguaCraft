@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { CornerDownLeft, EyeOff, Grip, Minus, RotateCcw, Send, Trash2, X } from "lucide-react";
+import { CornerDownLeft, EyeOff, Grip, Minus, RotateCcw, Send, Trash2, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { apiPath, appPath } from "@/lib/app-url";
+import { DEFAULT_CHATBOT_IMAGE, type ChatbotConfig } from "@/lib/chatbot-config";
 
 type Source = { title: string; source: string; chunkId: string; section: string };
 type Message = { id: string; role: "user" | "assistant"; content: string; sources?: Source[] };
@@ -33,6 +35,10 @@ export default function AIChatWidget() {
   const [error, setError] = useState("");
   const [retryMessage, setRetryMessage] = useState("");
   const [hidden, setHidden] = useState(false);
+  const [config, setConfig] = useState<ChatbotConfig | null>(null);
+  const [greetingVisible, setGreetingVisible] = useState(true);
+  const [audioError, setAudioError] = useState("");
+  const greetingAudioRef = useRef<HTMLAudioElement | null>(null);
   const [notification, setNotification] = useState<NotificationItem | null>(null);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -48,6 +54,56 @@ export default function AIChatWidget() {
   } | null>(null);
 
   useEffect(() => { setConversationId(newConversationId()); }, []);
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const response = await fetch(apiPath("/api/ai/settings"), { cache: "no-store" });
+        if (!response.ok) return;
+        const data: ChatbotConfig = await response.json();
+        if (!cancelled) {
+          setConfig(data); setGreetingVisible(true);
+          setMessages((current) => current.map((message) => message.id === "welcome" ? { ...message, content: data.slogan } : message));
+        }
+      } catch { /* Keep the default mascot available if settings cannot load. */ }
+    };
+    void load();
+    window.addEventListener("funchinese:chatbot-settings-changed", load);
+    return () => { cancelled = true; window.removeEventListener("funchinese:chatbot-settings-changed", load); };
+  }, []);
+  useEffect(() => {
+    if (!config?.audioUrl || hidden || !greetingVisible) return;
+    const audio = new Audio(config.audioUrl);
+    greetingAudioRef.current = audio;
+    audio.playbackRate = 1.3;
+    let disposed = false;
+    let started = false;
+    let attempting = false;
+    const play = async () => {
+      if (disposed || started || attempting) return;
+      attempting = true;
+      try {
+        await audio.play();
+        if (disposed) audio.pause();
+        else { started = true; setAudioError(""); }
+      } catch (err) {
+        if (!disposed && err instanceof DOMException && err.name !== "NotAllowedError" && err.name !== "AbortError") {
+          setAudioError("Không phát được câu chào. Bấm nghe lại để thử.");
+        }
+      } finally { attempting = false; }
+    };
+    void play();
+    // Autoplay can be blocked until a trusted pointer/keyboard interaction.
+    const retry = () => { void play(); };
+    window.addEventListener("pointerdown", retry);
+    window.addEventListener("keydown", retry);
+    return () => {
+      disposed = true; audio.pause();
+      if (greetingAudioRef.current === audio) greetingAudioRef.current = null;
+      window.removeEventListener("pointerdown", retry);
+      window.removeEventListener("keydown", retry);
+    };
+  }, [config, hidden, greetingVisible]);
   useEffect(() => {
     let cancelled = false;
     void fetch("/api/student/notifications", { cache: "no-store" })
@@ -99,7 +155,7 @@ export default function AIChatWidget() {
   };
 
   const clearConversation = () => {
-    setMessages([welcomeMessage]);
+    setMessages([{ ...welcomeMessage, content: config?.slogan || welcomeMessage.content }]);
     setConversationId(newConversationId());
     setInput("");
     setError("");
@@ -152,6 +208,7 @@ export default function AIChatWidget() {
   if (hidden) return null;
 
   const bubbleOnRight = position ? position.left < 320 : false;
+  const mascotUrl = config?.imageUrl || appPath(DEFAULT_CHATBOT_IMAGE);
 
   return (
     <div
@@ -165,7 +222,7 @@ export default function AIChatWidget() {
       >
         <header className="flex items-center gap-3 border-b border-outline-variant/20 bg-primary px-4 py-3 text-on-primary">
           <div className="rounded-full bg-white/95 p-1">
-            <Image src="/ai/funchinese-ai-panda.webp" alt="Gấu trúc FunChinese AI" width={42} height={42} className="h-10 w-10 object-contain" />
+            <Image src={mascotUrl} unoptimized alt="Linh vật FunChinese AI" width={42} height={42} className="h-10 w-10 object-contain" />
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="font-extrabold">FunChinese AI</h2>
@@ -241,7 +298,22 @@ export default function AIChatWidget() {
         </form>
       </section>
 
-      {notification && !open && (
+      {config && greetingVisible && !open && (
+        <div className={`absolute bottom-[76px] w-[min(18rem,calc(100vw-1rem))] rounded-2xl border border-amber-300/50 bg-surface-container-lowest p-4 shadow-2xl ${bubbleOnRight ? "left-0" : "right-0"}`} aria-live="polite">
+          <button type="button" aria-label="Đóng câu chào" onClick={() => setGreetingVisible(false)} className="absolute right-2 top-2 rounded-full p-1 text-on-surface-variant hover:bg-surface-container"><X className="h-4 w-4" /></button>
+          <p lang="zh-CN" className="whitespace-pre-wrap break-words pr-5 text-sm leading-relaxed text-on-surface">{config.slogan}</p>
+          {config.audioUrl && <button type="button" onClick={() => {
+            const audio = greetingAudioRef.current;
+            if (!audio) return;
+            audio.currentTime = 0;
+            void audio.play().then(() => setAudioError("")).catch(() => setAudioError("Không phát được câu chào. Vui lòng tải lại trang."));
+          }} className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary"><Volume2 className="h-4 w-4" /> Nghe lại · 1.3×</button>}
+          {audioError && <p role="status" className="mt-2 text-xs text-error">{audioError}</p>}
+          <span className={`absolute -bottom-2 h-4 w-4 rotate-45 border-b border-r border-amber-300/50 bg-surface-container-lowest ${bubbleOnRight ? "left-6" : "right-6"}`} />
+        </div>
+      )}
+
+      {notification && !open && (!config || !greetingVisible) && (
         <div className={`absolute bottom-[76px] w-[min(18rem,calc(100vw-1rem))] rounded-2xl border border-amber-300/50 bg-surface-container-lowest p-4 shadow-2xl ${bubbleOnRight ? "left-0" : "right-0"}`}>
           <button
             type="button"
@@ -283,7 +355,7 @@ export default function AIChatWidget() {
           aria-expanded={open}
           className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-amber-500 shadow-xl ring-4 ring-white/80 transition duration-200 hover:scale-105 focus:outline-none focus-visible:ring-primary"
         >
-          {open ? <X className="h-7 w-7 text-amber-950" /> : <Image src="/ai/funchinese-ai-panda.webp" alt="" width={60} height={60} priority={false} className="h-[58px] w-[58px] object-contain transition-transform duration-500 group-hover:rotate-3" />}
+          {open ? <X className="h-7 w-7 text-amber-950" /> : <Image src={mascotUrl} unoptimized alt="" width={60} height={60} priority={false} className="h-[58px] w-[58px] object-contain transition-transform duration-500 group-hover:rotate-3" />}
           {!open && <span className="absolute inset-0 -z-10 animate-ping rounded-full bg-amber-400/20 [animation-duration:3s]" />}
         </button>
         <span className="pointer-events-none absolute -left-1 -top-1 rounded-full bg-on-surface/75 p-1 text-inverse-on-surface opacity-0 transition-opacity group-hover:opacity-100" title="Kéo để di chuyển">

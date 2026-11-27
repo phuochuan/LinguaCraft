@@ -64,6 +64,31 @@ the hidden state is deliberately not persisted, so a later full visit shows the 
 
 ## Configuration
 
+### Chatbox appearance and visit greeting
+
+Teachers can configure **Cài đặt → Chatbox · Ảnh và câu chào** at `/admin/settings`:
+
+- Upload a PNG, JPEG, WebP, or GIF mascot (up to 5 MB), or restore the default panda.
+- Enter a Chinese slogan (1–300 characters), preview the image/text, and listen at 1.3×.
+- Saving creates/reuses Azure Chinese TTS audio before updating settings. TTS failure leaves the current settings unchanged.
+
+`AppSetting.chatbotImageKey`, `chatbotSlogan`, and `chatbotAudioKey` store shared settings.
+Apply migration `20261127120000_add_chatbot_settings` and run `npx prisma generate` before deploying.
+Images and generated audio remain private S3 objects; authenticated responses contain temporary signed URLs.
+
+`GET /api/ai/settings` requires an authenticated, existing user. `PUT /api/admin/settings/chatbot`
+requires the teacher role and multipart fields `slogan`, optional `image`, and optional `resetImage=true`.
+Omitting `image` preserves the existing mascot; reset restores the bundled panda. Existing objects are not deleted.
+
+On each fresh widget mount (full visit/reload in the existing student and teacher areas), the greeting
+appears in a speech bubble and attempts playback at `HTMLAudioElement.playbackRate = 1.3`.
+If autoplay is blocked, playback retries after a pointer/keyboard interaction; a replay button is also available.
+Closing the greeting or hiding the mascot stops its audio. Client navigation within a mounted layout does
+not repeat the greeting. Closing the greeting reveals the existing unread-notification bubble.
+The default Chinese slogan also uses cached Azure TTS when no custom greeting has been saved.
+
+Focused API checks: `node scripts/test-chatbot-settings.cjs`.
+
 - `DEEPSEEK_API_KEY` is required on the server and is reused from existing AI features.
 - `DEEPSEEK_CHAT_MODEL` is optional and defaults to `deepseek-chat`.
 
