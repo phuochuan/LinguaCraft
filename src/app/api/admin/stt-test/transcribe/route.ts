@@ -150,7 +150,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "Unsupported audio format" }, { status: 415 });
     }
 
-    temporaryDirectory = await mkdtemp(path.join(tmpdir(), "funchinese-stt-"));
+    temporaryDirectory = await mkdtemp(path.join(tmpdir(), "linguacraft-stt-"));
     const audioPath = path.join(temporaryDirectory, `audio${extension}`);
     await writeFile(audioPath, Buffer.from(await audio.arrayBuffer()));
 

@@ -198,7 +198,7 @@ export function buildDeepgramListenEndpoint(callback: URL): { endpoint: URL; mod
   endpoint.searchParams.set("utterances", "true");
   endpoint.searchParams.set("utt_split", process.env.DEEPGRAM_UTT_SPLIT?.trim() || "0.8");
   endpoint.searchParams.set("mip_opt_out", process.env.DEEPGRAM_MIP_OPT_OUT?.trim() || "true");
-  endpoint.searchParams.append("tag", "funchinese-exam");
+  endpoint.searchParams.append("tag", "linguacraft-exam");
 
   const keyterms = (process.env.DEEPGRAM_EXAM_KEYTERMS || "")
     .split(",")

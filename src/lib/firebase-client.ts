@@ -38,7 +38,7 @@ export async function initializeFirebaseAnalytics() {
 
 export async function subscribeToPushNotifications() {
   if (isIOSDevice() && !isStandaloneWebApp()) {
-    const message = "Trên iPhone/iPad, hãy mở menu Chia sẻ của Safari, chọn “Thêm vào Màn hình chính”, rồi mở FunChinese từ biểu tượng mới để bật thông báo.";
+    const message = "Trên iPhone/iPad, hãy mở menu Chia sẻ của Safari, chọn “Thêm vào Màn hình chính”, rồi mở LinguaCraft từ biểu tượng mới để bật thông báo.";
     reportPushClientError("ios-home-screen-required", message);
     throw new Error(message);
   }
@@ -61,7 +61,7 @@ export async function subscribeToPushNotifications() {
   }
   const permission = await Notification.requestPermission();
   if (permission !== "granted") {
-    const message = "Bạn chưa cho phép FunChinese gửi thông báo.";
+    const message = "Bạn chưa cho phép LinguaCraft gửi thông báo.";
     reportPushClientError(`notification-permission-${permission}`, message);
     throw new Error(message);
   }
@@ -94,7 +94,7 @@ export async function listenForForegroundMessages(onNotification: (payload: { ti
   if (!(await isMessagingSupported())) return () => undefined;
   return onMessage(getMessaging(app), (payload) => {
     onNotification({
-      title: payload.notification?.title ?? "FunChinese",
+      title: payload.notification?.title ?? "LinguaCraft",
       body: payload.notification?.body ?? "Bạn có thông báo mới.",
     });
   });

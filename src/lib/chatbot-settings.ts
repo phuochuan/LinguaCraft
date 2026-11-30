@@ -8,7 +8,9 @@ import { generateZhAudio } from "@/lib/tts";
 export async function getChatbotConfig() {
   const setting = await prisma.appSetting.findUnique({ where: { id: "global" } });
   const slogan = setting?.chatbotSlogan ?? DEFAULT_CHATBOT_SLOGAN;
-  const audioKey = setting?.chatbotAudioKey ?? await generateZhAudio(slogan, "sentences").catch(() => null);
+  const audioKey = setting?.chatbotAudioKey ?? (typeof slogan === "string" && /\p{Script=Han}/u.test(slogan)
+    ? await generateZhAudio(slogan, "sentences").catch(() => null)
+    : null);
   return {
     slogan,
     imageUrl: setting?.chatbotImageKey

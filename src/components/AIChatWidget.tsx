@@ -21,7 +21,7 @@ type NotificationItem = {
 const welcomeMessage: Message = {
   id: "welcome",
   role: "assistant",
-  content: "Xin chào! Mình là FunChinese AI. Bạn muốn tìm hiểu điều gì về FunChinese?",
+  content: "Xin chào! Mình là LinguaCraft AI. Bạn muốn tìm hiểu điều gì về LinguaCraft?",
 };
 
 function newConversationId() {
@@ -88,8 +88,8 @@ export default function AIChatWidget() {
       } catch { /* Keep the default mascot available if settings cannot load. */ }
     };
     void load();
-    window.addEventListener("funchinese:chatbot-settings-changed", load);
-    return () => { cancelled = true; window.removeEventListener("funchinese:chatbot-settings-changed", load); };
+    window.addEventListener("linguacraft:chatbot-settings-changed", load);
+    return () => { cancelled = true; window.removeEventListener("linguacraft:chatbot-settings-changed", load); };
   }, []);
   useEffect(() => {
     if (!config?.audioUrl || hidden || !greetingVisible) return;
@@ -191,7 +191,7 @@ export default function AIChatWidget() {
     const current = notification;
     setNotification(null);
     await fetch(`/api/student/notifications/${current.id}/read`, { method: "PATCH" }).catch(() => undefined);
-    window.dispatchEvent(new Event("funchinese:notifications-changed"));
+    window.dispatchEvent(new Event("linguacraft:notifications-changed"));
     if (current.link?.startsWith("/")) window.location.href = current.link;
   };
 
@@ -257,21 +257,21 @@ export default function AIChatWidget() {
       style={position ? { left: position.left, top: position.top, right: "auto", bottom: "auto" } : undefined}
     >
       <section
-        aria-label="FunChinese AI - Trợ lý thông tin"
+        aria-label="LinguaCraft AI - Trợ lý thông tin"
         className={`fixed bottom-[204px] left-3 right-3 flex h-[min(620px,calc(100dvh-220px))] origin-bottom-right flex-col overflow-hidden rounded-3xl border border-outline-variant/20 bg-surface-container-lowest shadow-2xl transition duration-200 sm:bottom-[148px] sm:left-auto sm:right-6 sm:h-[min(620px,calc(100dvh-164px))] sm:w-[390px] ${open ? "pointer-events-auto translate-y-0 scale-100 opacity-100" : "pointer-events-none translate-y-3 scale-95 opacity-0"}`}
       >
         <header className="flex items-center gap-3 border-b border-outline-variant/20 bg-primary px-4 py-3 text-on-primary">
           <div className="flex h-14 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1">
-            <Image src={mascotUrl} unoptimized alt="Linh vật FunChinese AI" width={48} height={56} className="h-full w-full object-contain" />
+            <Image src={mascotUrl} unoptimized alt="Linh vật LinguaCraft AI" width={48} height={56} className="h-full w-full object-contain" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="font-extrabold">FunChinese AI</h2>
+            <h2 className="font-extrabold">LinguaCraft AI</h2>
             <p className="text-xs text-on-primary/75">Trợ lý thông tin</p>
           </div>
           <button onClick={clearConversation} disabled={sending} aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới" className="rounded-full p-2 hover:bg-white/15 disabled:opacity-40">
             <Trash2 className="h-4 w-4" />
           </button>
-          <button onClick={() => setOpen(false)} aria-label="Thu nhỏ FunChinese AI" className="rounded-full p-2 hover:bg-white/15">
+          <button onClick={() => setOpen(false)} aria-label="Thu nhỏ LinguaCraft AI" className="rounded-full p-2 hover:bg-white/15">
             <Minus className="h-5 w-5" />
           </button>
         </header>
@@ -326,8 +326,8 @@ export default function AIChatWidget() {
                 }
               }}
               rows={1}
-              placeholder="Hỏi FunChinese AI..."
-              aria-label="Tin nhắn cho FunChinese AI"
+              placeholder="Hỏi LinguaCraft AI..."
+              aria-label="Tin nhắn cho LinguaCraft AI"
               className="max-h-28 min-h-7 flex-1 resize-none bg-transparent text-sm text-on-surface outline-none placeholder:text-on-surface-variant/60"
             />
             <button type="submit" disabled={!input.trim() || sending} aria-label="Gửi tin nhắn" className="rounded-xl bg-primary p-2 text-on-primary transition hover:brightness-110 disabled:opacity-40">
@@ -339,10 +339,10 @@ export default function AIChatWidget() {
       </section>
 
       {config && greetingVisible && !open && (
-        <div className={bubbleClassName} style={bubbleStyle} aria-label="Câu chào FunChinese AI" aria-live="polite">
+        <div className={bubbleClassName} style={bubbleStyle} aria-label="Câu chào LinguaCraft AI" aria-live="polite">
           <button type="button" aria-label="Đóng câu chào" onClick={() => setGreetingVisible(false)} className="absolute right-2 top-2 rounded-full p-1 text-on-surface-variant hover:bg-surface-container"><X className="h-4 w-4" /></button>
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-primary">FunChinese chào bạn</p>
-          <p lang="zh-CN" style={{ maxHeight: greetingTextMaxHeight }} className="overflow-y-auto whitespace-pre-wrap break-words pr-5 text-base leading-7 text-on-surface">{config.slogan}</p>
+          <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-primary">LinguaCraft chào bạn</p>
+          <p style={{ maxHeight: greetingTextMaxHeight }} className="overflow-y-auto whitespace-pre-wrap break-words pr-5 text-base leading-7 text-on-surface">{config.slogan}</p>
           {config.audioUrl && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant/15 pt-3"><button type="button" onClick={() => {
             const audio = greetingAudioRef.current;
             if (!audio) return;
@@ -398,7 +398,7 @@ export default function AIChatWidget() {
             if (dragRef.current?.moved) return;
             setOpen((value) => !value);
           }}
-          aria-label={open ? "Đóng FunChinese AI" : "Mở FunChinese AI"}
+          aria-label={open ? "Đóng LinguaCraft AI" : "Mở LinguaCraft AI"}
           aria-expanded={open}
           className="relative flex h-28 w-[88px] items-center justify-center overflow-hidden rounded-2xl border border-outline-variant/20 bg-white p-1 shadow-xl transition duration-200 hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >

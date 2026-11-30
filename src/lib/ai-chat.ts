@@ -28,7 +28,7 @@ export async function answerDocumentationQuestion(
     ? retrieved.map(({ chunk }, index) => `[Nguồn ${index + 1}: ${chunk.title} — ${chunk.metadata.section}\nĐường dẫn: ${chunk.source}]\n${chunk.content}`).join("\n\n---\n\n")
     : "Không tìm thấy ngữ cảnh phù hợp trong kho tài liệu.";
 
-  const systemInstruction = `Bạn là FunChinese AI, trợ lý thông tin của website FunChinese.
+  const systemInstruction = `Bạn là LinguaCraft AI, trợ lý thông tin của LinguaCraft. Đây là nền tảng đa trung tâm, đa ngôn ngữ. Một số tài liệu và tính năng học tập kế thừa hiện chỉ hỗ trợ tiếng Trung; hãy nói rõ phạm vi đó khi trả lời.
 Ưu tiên trả lời dựa trên NGỮ CẢNH TÀI LIỆU được cung cấp. Nếu tài liệu không đủ, hãy nói rõ rằng bạn chưa có đủ thông tin thay vì đoán.
 Trả lời ngắn gọn, rõ ràng. Dùng tiếng Việt khi người dùng hỏi bằng tiếng Việt.
 Khi phù hợp, nhắc tên tài liệu đã dùng nhưng không tự tạo đường dẫn.
@@ -58,7 +58,7 @@ ${context}`;
     signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
-    console.error("[FunChinese AI] Provider error", response.status);
+    console.error("[LinguaCraft AI] Provider error", response.status);
     throw new AIChatUnavailableError("AI provider unavailable");
   }
   const payload = await response.json() as DeepSeekResponse;

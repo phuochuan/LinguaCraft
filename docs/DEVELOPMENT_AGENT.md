@@ -1,10 +1,10 @@
-# FunChinese Development Agent
+# LinguaCraft Development Agent
 
 This file is the operating brief for AI/dev agents working in this repository.
 
 ## Project Snapshot
 
-- App: FunChinese, an HSK Chinese learning platform for students, teachers, and admin/teacher users.
+- App: LinguaCraft, a multi-centre, multilingual teaching platform. The inherited HSK Chinese learning paths are legacy modules and are not yet tenant-scoped.
 - Runtime: Next.js `16.2.1` App Router, React `19.2.4`, TypeScript.
 - Data: Prisma `5.22.0` with PostgreSQL/Supabase.
 - Auth: NextAuth v5 beta with Credentials provider backed by the `users` table.

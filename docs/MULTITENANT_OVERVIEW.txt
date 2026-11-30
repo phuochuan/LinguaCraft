@@ -1,0 +1,1491 @@
+# **LinguaCraft – Nền tảng đa trung tâm, đa ngôn ngữ**
+
+> Quyết định sản phẩm ngày 01/12/2026: LinguaCraft là tên và phạm vi sản phẩm. FunChinese chỉ là nguồn code kế thừa; không dùng làm nhãn sản phẩm, centre mặc định hoặc định vị tiếng Trung duy nhất. Các đoạn lịch sử bên dưới đề xuất “Chinese-first” hoặc tên miền FunChinese không còn là quyết định triển khai. Module HSK/Hán tự vẫn tồn tại như năng lực riêng cho tiếng Trung cho đến khi được chuyển đổi an toàn.
+
+## Trạng thái triển khai hiện tại
+
+- Platform Owner quản lý Organization và Personal Centre, owner và ngôn ngữ giảng dạy của từng centre.
+- Owner chấp nhận lời mời, xem centre và tạo bản nháp khoá học thuộc centre với một ngôn ngữ được cấu hình. Khoá mới có `tenantId`, không dùng bảng `courses` HSK kế thừa.
+- Chưa có chương/bài học, lớp, ghi danh, bài tập và báo cáo đa ngôn ngữ trong workspace mới. Các luồng học tập kế thừa vẫn chưa được tenant-scope và phải được giữ tách biệt.
+- Chuẩn năng lực phải gắn theo ngôn ngữ và khoá học: HSK cho tiếng Trung, CEFR/IELTS cho tiếng Anh, JLPT cho tiếng Nhật, TOPIK cho tiếng Hàn; một nhãn cấp độ tự do ở bản nháp không phải cơ chế xác minh chứng chỉ.
+- Không dùng lựa chọn ngôn ngữ của centre để suy ra ngôn ngữ giao diện. Localization UI là luồng riêng, bắt đầu bằng tiếng Việt và thiết kế hỗ trợ thêm locale sau.
+
+## Hướng phát triển theo nghiệp vụ
+
+1. Hoàn thiện membership theo vai trò Owner/Admin/Teacher/Student, tách membership khỏi enrollment. Centre loại Personal chỉ có một người dạy cho đến khi nâng lên Organization.
+2. Mở rộng nội dung `tenant_courses` thành chapter/lesson, quản lý bản nháp/xuất bản và quyền sở hữu học liệu. Mọi API dùng `tenantId` từ membership server, không nhận tenantId tùy ý từ client.
+3. Gắn lớp, giáo viên, học viên và lịch vào cùng centre/khoá; kiểm tra liên kết cùng tenant tại từng lần ghi. Tự học độc lập không bị ép vào centre.
+4. Chuyển từng engine kế thừa sang adapter theo ngôn ngữ. Giữ HSK, pinyin, Hán tự và TTS tiếng Trung trong adapter `zh`; không hiển thị chúng như tính năng mặc định cho centre khác.
+5. Thêm tuition, CRM, billing, quota, website công khai và analytics sau khi lớp, ghi danh và quyền truy cập đã được cách ly và kiểm thử xuyên tenant.
+
+Các mốc này là backlog triển khai, không phải tính năng đã có. Prototype trong `ui_ux/main.html` vẫn là dữ liệu demo và phải mang nhãn demo rõ ràng.
+
+> Cập nhật nghiên cứu và đối chiếu source ngày 30/11/2026: sản phẩm mở rộng mang tên **LinguaCraft**, kế thừa ứng dụng FunChinese ngay trong repository này. Phần 16–30 bổ sung nghiệp vụ, bằng chứng, nguồn tham khảo và tiêu chí triển khai. Các lựa chọn mới vẫn là đề xuất trừ khi được ghi rõ đã có trong code. Khi có xung đột với giả định stack hoặc chính sách trong phần 1–15, xem phần 16 và sổ quyết định ở phần 29 trước khi triển khai.
+
+Mình đề xuất phát triển FunChinese từ một nền tảng học tiếng Trung dành cho người dùng cá nhân thành **nền tảng SaaS cung cấp hạ tầng giảng dạy, học tập và quản lý trung tâm ngoại ngữ**.
+
+Thay vì xây dựng hai sản phẩm riêng biệt, bạn nên sử dụng chung một codebase FunChinese, một hệ thống backend, nhưng hỗ trợ hai loại Tenant (Workspace):
+
+- **Personal:** Giáo viên tự do, gia sư hoặc cá nhân tự mở lớp, tự quản lý học viên, xây dựng khóa học và thu học phí.
+- **Organization:** Trung tâm ngoại ngữ, trường học hoặc tổ chức có nhiều giáo viên, nhân viên, phòng ban và học viên.
+
+Điểm quan trọng là **Personal ở đây không phải tài khoản học viên cá nhân**, mà là một workspace kinh doanh và giảng dạy do một giáo viên vận hành.
+
+## **1. Tổng quan mô hình sản phẩm**
+
+## **FunChinese SaaS Platform**
+
+Platform Administration · Shared Learning Engine
+
+**Personal Workspace**
+
+Giáo viên độc lập
+
+Owner / Teacher
+
+Khóa học và lớp học
+
+Học viên
+
+Thu học phí
+
+teacher-a.funchinese.io.vn
+
+**Organization Workspace**
+
+Trung tâm ngoại ngữ
+
+Owner / Admin / Staff
+
+Nhiều giáo viên
+
+Chi nhánh và lớp học
+
+Quản lý vận hành
+
+center-b.funchinese.io.vn
+
+### **Shared Learning Engine**
+
+Vocabulary
+
+HSK Exam
+
+Flashcard
+
+AI Speaking
+
+Assignment
+
+Gamification
+
+Chung nền tảng công nghệ, độc lập dữ liệu và quyền quản lý của từng tenant.
+
+## **2. Phân biệt Personal và Organization**
+
+| Tính năng            | Personal          | Organization          |
+| -------------------- | ----------------- | --------------------- |
+| Đối tượng            | Giáo viên tự do   | Trung tâm, trường học |
+| Chủ sở hữu           | Một cá nhân       | Đại diện tổ chức      |
+| Giáo viên            | Một               | Nhiều                 |
+| Quản lý học viên     | Có                | Có                    |
+| Quản lý lớp học      | Có                | Có                    |
+| Xây dựng khóa học    | Có                | Có                    |
+| Giao bài, chấm điểm  | Có                | Có                    |
+| Quản lý học phí      | Cơ bản            | Nâng cao              |
+| Quản lý nhân viên    | Không             | Có                    |
+| Phân quyền tùy chỉnh | Không             | Có                    |
+| Quản lý chi nhánh    | Không             | Có                    |
+| Chấm công giáo viên  | Không             | Có                    |
+| CRM tuyển sinh       | Cơ bản hoặc không | Có                    |
+| Báo cáo doanh thu    | Cá nhân           | Toàn tổ chức          |
+| Website giới thiệu   | Có                | Có                    |
+| Branding riêng       | Có                | Có                    |
+| Custom domain        | Theo gói          | Theo gói              |
+
+Nên hỗ trợ việc nâng cấp từ Personal lên Organization. Ví dụ, một giáo viên ban đầu chỉ có 20 học viên, sau đó thuê thêm giáo viên và mở trung tâm thì có thể nâng cấp workspace mà không cần chuyển dữ liệu sang một hệ thống khác.
+
+## **3. Phân chia các hệ thống chính**
+
+Mình sẽ chia FunChinese SaaS thành 4 hệ thống giao diện, dùng chung backend.
+
+**Platform Admin Portal**
+
+admin.funchinese.io.vn
+
+Dành cho chủ nền tảng LinguaCraft (bạn) và người vận hành nền tảng được cấp quyền riêng. Cổng này quản lý tập trung **cả Organization và Personal Centre**: tạo centre, thông tin chủ centre, trạng thái, gói SaaS, hạn mức và audit. Owner/Admin bên trong một centre không tự có quyền vào cổng nền tảng. Domain ở đây là định hướng ban đầu, chưa phải thay đổi hosting đã triển khai.
+
+- Quản lý tenant, người dùng và subscription.
+- Quản lý gói dịch vụ, giới hạn sử dụng.
+- Quản lý ngân hàng đề thi, từ vựng dùng chung.
+- Theo dõi doanh thu SaaS, tài nguyên, audit log.
+
+**Tenant Management Portal**
+
+app.funchinese.io.vn
+
+Dành cho giáo viên và quản lý trung tâm.
+
+- Dashboard, học viên, giáo viên.
+- Khóa học, lớp học, lịch học.
+- Bài tập, đề thi, kết quả học tập.
+- Học phí, doanh thu, cấu hình workspace.
+
+**Student Learning Portal**
+
+Giao diện học tập theo từng tenant
+
+Dành cho học viên.
+
+- Tham gia khóa học, xem bài giảng.
+- Làm bài tập, luyện thi HSK.
+- Flashcard, luyện nghe, nói, đọc, viết.
+- Theo dõi tiến độ, điểm số và lịch học.
+- AI Speaking và RPG Game từ FunChinese.
+
+**Tenant Public Website**
+
+tenant-slug.funchinese.io.vn
+
+Website giới thiệu riêng của từng giáo viên hoặc trung tâm.
+
+- Logo, màu sắc, thông tin thương hiệu.
+- Danh sách khóa học, giáo viên.
+- Học phí, đăng ký tư vấn.
+- Đăng ký học trực tuyến và SEO.
+
+## **4. Danh sách Business Modules**
+
+### **4.1. SaaS Core – Xây dựng mới**
+
+| Module                    | Trách nhiệm                            |
+| ------------------------- | -------------------------------------- |
+| Identity & Authentication | Đăng nhập, đăng ký, quản lý tài khoản  |
+| Tenant Management         | Tạo, cấu hình, khóa và nâng cấp tenant |
+| Membership                | Quản lý quan hệ giữa user và tenant    |
+| RBAC                      | Roles và permissions                   |
+| Subscription              | Gói dịch vụ, chu kỳ thanh toán         |
+| Entitlement & Quota       | Kiểm soát tính năng, giới hạn sử dụng  |
+| Billing                   | Thu phí sử dụng nền tảng               |
+| Branding                  | Logo, theme, domain                    |
+| Audit Log                 | Lịch sử hoạt động                      |
+| Notification              | Email, thông báo, nhắc lịch            |
+
+### **4.2. Learning Management System (LMS)**
+
+| Module               | Hướng triển khai                    |
+| -------------------- | ----------------------------------- |
+| Course Management    | Khóa học, chương, bài giảng         |
+| Classroom Management | Lớp học, giáo viên phụ trách        |
+| Enrollment           | Ghi danh học viên                   |
+| Scheduling           | Lịch học, lịch giảng dạy            |
+| Attendance           | Điểm danh học viên                  |
+| Assignment           | Giao bài tập, deadline, chấm bài    |
+| Exam Management      | Tổ chức thi, quản lý đề thi         |
+| Learning Progress    | Tiến độ và kết quả học tập          |
+| Certificate          | Cấp chứng chỉ hoàn thành            |
+| Discussion           | Trao đổi giữa giáo viên và học viên |
+
+### **4.3. Learning Engine – Tận dụng FunChinese**
+
+Đây chính là lợi thế lớn nhất khi bạn sử dụng codebase hiện tại thay vì xây dựng một SaaS hoàn toàn mới.
+
+**Vocabulary & Flashcard**
+
+Ngân hàng từ vựng, bộ thẻ riêng, ôn tập ngắt quãng
+
+Tái sử dụng
+
+**HSK Exam Engine**
+
+Ngân hàng đề, tổ chức thi, kết quả, phân tích lỗi
+
+Tái sử dụng
+
+**Practice Engine**
+
+Luyện nghe, nói, đọc, viết
+
+Tái sử dụng
+
+**AI Speaking**
+
+Luyện phát âm, nhận diện giọng nói, đánh giá
+
+Tái sử dụng
+
+**RPG & Gamification**
+
+EXP, level, nhiệm vụ và phần thưởng học tập
+
+Tái sử dụng
+
+**Media & Storage**
+
+Audio, video, hình ảnh và tài liệu học tập
+
+Tái sử dụng
+
+Thay vì học viên chỉ tự luyện tập, giáo viên có thể sử dụng các engine này để tạo bài tập và đánh giá học viên.
+
+Ví dụ:
+
+Giáo viên tạo bài tập luyện nghe HSK 3 → giao cho lớp A → học viên làm bài bằng HSK Engine hiện tại → hệ thống tự động chấm điểm → giáo viên xem báo cáo kết quả của cả lớp.
+
+### **4.4. Center Management System (CMS/ERP)**
+
+Đây là nhóm tính năng mở rộng chủ yếu dành cho Organization.
+
+| Module             | Personal | Organization |
+| ------------------ | -------- | ------------ |
+| Student Management | ✓        | ✓            |
+| Teacher Management | —        | ✓            |
+| Staff Management   | —        | ✓            |
+| Branch Management  | —        | ✓            |
+| Tuition Management | ✓        | ✓            |
+| Enrollment CRM     | Cơ bản   | ✓            |
+| Revenue Management | ✓        | ✓            |
+| Expense Management | —        | ✓            |
+| Teacher Payroll    | —        | ✓            |
+| Teacher Attendance | —        | ✓            |
+| Business Analytics | Cơ bản   | Nâng cao     |
+
+## **5. Kiến trúc kỹ thuật Multi-tenant**
+
+Với quy mô ban đầu, mình đề xuất **Modular Monolith + Shared Database + Tenant Isolation**, chưa cần chuyển sang Microservices.
+
+Platform Admin
+
+Next.js
+
+Tenant Portal
+
+Next.js
+
+Student Portal
+
+Next.js
+
+Public Website
+
+Next.js
+
+**Cloudflare + Nginx**
+
+SSL · Routing · Domain Resolution
+
+### **NestJS API – PM2 Cluster**
+
+Authentication & Tenant Context
+
+Membership · RBAC · Entitlement · Quota
+
+Tenant
+
+Course
+
+Classroom
+
+Student
+
+Exam
+
+Vocabulary
+
+Assignment
+
+Billing
+
+AI & RPG
+
+CRM
+
+Reporting
+
+Notification
+
+**Database**
+
+Tenant-scoped
+
+**Redis**
+
+Cache & Queue
+
+**S3**
+
+Media Storage
+
+**Background Workers**
+
+BullMQ · AI · Exam Processing · Email · Reports
+
+**Observability**
+
+Grafana · Loki · Prometheus · Alloy
+
+Kiến trúc này phù hợp với stack NestJS, Next.js, PM2 và hệ thống monitoring mà bạn đang sử dụng.
+
+### **Các mô hình lưu trữ Multi-tenant**
+
+| Mô hình                                    | Chi phí vận hành | Cô lập dữ liệu | Đề xuất             |
+| ------------------------------------------ | ---------------- | -------------- | ------------------- |
+| Shared Database, Shared Tables/Collections | Thấp             | Logic          | MVP                 |
+| Database per Tenant                        | Trung bình       | Cao hơn        | Enterprise          |
+| Infrastructure per Tenant                  | Cao              | Cao nhất       | Khách hàng đặc biệt |
+
+Mô hình dùng chung cơ sở dữ liệu là phù hợp khi các tenant có cấu trúc dữ liệu tương đồng. Sau này có thể áp dụng mô hình Hybrid để tách riêng dữ liệu của những khách hàng lớn.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.mongodb.com\&sz=32)
+
+MongoDB Docs+1
+
+
+
+## **6. Thiết kế Database Core**
+
+### **6.1. User và Tenant phải độc lập**
+
+Không nên thiết kế một User chỉ thuộc về một Tenant.
+
+Ví dụ, một người có thể vừa mở lớp riêng, vừa làm giáo viên tại một trung tâm khác và đồng thời học tại một trung tâm thứ ba.
+
+**User A**
+
+Một tài khoản duy nhất
+
+**Tenant A**
+
+Personal
+
+Owner
+
+**Tenant B**
+
+Organization
+
+Teacher
+
+**Tenant C**
+
+Organization
+
+Student
+
+### **6.2. Các Entity chính**
+
+\#chatgpt-mermaid-\_r_vs\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(13, 13, 13);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_vs\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_vs\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_vs\_ .error-icon{fill:rgb(243, 243, 243);}#chatgpt-mermaid-\_r_vs\_ .error-text{fill:rgb(13, 13, 13);stroke:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_vs\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_vs\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_vs\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_vs\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_vs\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_vs\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_vs\_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-\_r_vs\_ .marker.cross{stroke:rgb(143, 143, 143);}#chatgpt-mermaid-\_r_vs\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_vs\_ p{margin:0;}#chatgpt-mermaid-\_r_vs\_ .entityBox{fill:rgb(222, 234, 251);stroke:rgb(83, 154, 248);}#chatgpt-mermaid-\_r_vs\_ .relationshipLabelBox{fill:rgb(243, 243, 243);opacity:0.7;background-color:rgb(243, 243, 243);}#chatgpt-mermaid-\_r_vs\_ .relationshipLabelBox rect{opacity:0.5;}#chatgpt-mermaid-\_r_vs\_ .labelBkg{background-color:rgba(243, 243, 243, 0.5);}#chatgpt-mermaid-\_r_vs\_ .edgeLabel{background-color:rgb(252, 252, 252);}#chatgpt-mermaid-\_r_vs\_ .edgeLabel .label rect{fill:rgb(252, 252, 252);}#chatgpt-mermaid-\_r_vs\_ .edgeLabel .label text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_vs\_ .edgeLabel .label{fill:rgb(83, 154, 248);font-size:14px;}#chatgpt-mermaid-\_r_vs\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(13, 13, 13);}#chatgpt-mermaid-\_r_vs\_ .edge-pattern-dashed{stroke-dasharray:8,8;}#chatgpt-mermaid-\_r_vs\_ .node rect,#chatgpt-mermaid-\_r_vs\_ .node circle,#chatgpt-mermaid-\_r_vs\_ .node ellipse,#chatgpt-mermaid-\_r_vs\_ .node polygon{fill:rgb(222, 234, 251);stroke:rgb(83, 154, 248);stroke-width:1px;}#chatgpt-mermaid-\_r_vs\_ .relationshipLine{stroke:rgb(143, 143, 143);stroke-width:1px;fill:none;}#chatgpt-mermaid-\_r_vs\_ .marker{fill:none!important;stroke:rgb(143, 143, 143)!important;stroke-width:1;}#chatgpt-mermaid-\_r_vs\_ [data-look=neo].labelBkg{background-color:rgba(243, 243, 243, 0.5);}#chatgpt-mermaid-\_r_vs\_ .node .neo-node{stroke:rgb(83, 154, 248);}#chatgpt-mermaid-\_r_vs\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_vs\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_vs\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_vs\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_vs\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_vs\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_vs\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_vs\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_vs\_ [data-look="neo"].node .neo-line path{stroke:rgb(83, 154, 248);filter:none;}#chatgpt-mermaid-\_r_vs\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_vs\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_vs\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_vs\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_vs\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_vs\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_vs\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_vs\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}USERTENANT_MEMBERTENANTROLEMEMBER_ROLEROLE_PERMISSIONPERMISSIONSUBSCRIPTIONPLANBRANCHCOURSECLASSROOMENROLLMENTASSIGNMENTSUBMISSIONjoinscontainsdefinesreceivesassignedgrantsmapssubscribesincludesmanagesownsoperatesdelivered_ascontainsenrollsreceivescontainssubmits
+
+### **6.3. Tenant Entity**
+
+```
+enum TenantType {
+  PERSONAL = 'personal',
+  ORGANIZATION = 'organization',
+}
+
+enum TenantStatus {
+  ACTIVE = 'active',
+  SUSPENDED = 'suspended',
+  ARCHIVED = 'archived',
+}
+
+interface Tenant {
+  id: string;
+  name: string;
+  slug: string;
+
+  type: TenantType;
+  status: TenantStatus;
+
+  ownerId: string;
+
+  branding: {
+    logoUrl?: string;
+    primaryColor?: string;
+    customDomain?: string;
+  };
+
+  settings: {
+    timezone: string;
+    language: string;
+    currency: string;
+  };
+
+  createdAt: Date;
+  updatedAt: Date;
+}
+```
+
+### **6.4. Tenant Member**
+
+```
+interface TenantMember {
+  id: string;
+  tenantId: string;
+  userId: string;
+
+  roleIds: string[];
+  status: 'invited' | 'active' | 'suspended';
+
+  joinedAt: Date;
+}
+```
+
+Unique index:
+
+```
+{ tenantId: 1, userId: 1 }
+```
+
+### **6.5. Phân loại phạm vi dữ liệu**
+
+Đây là vấn đề đặc biệt quan trọng khi chuyển codebase FunChinese hiện tại sang SaaS.
+
+| Entity            | Data Scope                    |
+| ----------------- | ----------------------------- |
+| User              | Global                        |
+| Language          | Global                        |
+| HSK Level         | Global                        |
+| System Vocabulary | Global                        |
+| System Exam       | Global                        |
+| Tenant            | Platform                      |
+| Tenant Member     | Tenant                        |
+| Course            | Tenant                        |
+| Classroom         | Tenant                        |
+| Custom Vocabulary | Tenant                        |
+| Custom Exam       | Tenant                        |
+| Assignment        | Tenant                        |
+| Exam Attempt      | Tenant hoặc Personal Learning |
+| Student Progress  | Tenant hoặc Personal Learning |
+| Tuition           | Tenant                        |
+| Subscription      | Platform/Tenant               |
+
+Ví dụ, FunChinese có thể cung cấp 10.000 từ vựng hệ thống cho tất cả các trung tâm sử dụng. Tuy nhiên, từ vựng do trung tâm A tự tạo sẽ không được trung tâm B truy cập nếu chưa có cơ chế chia sẻ.
+
+Không nên nhân bản toàn bộ ngân hàng từ vựng và đề thi hệ thống mỗi khi có một tenant mới.
+
+## **7. Authentication, Authorization và Tenant Isolation**
+
+### **Request Lifecycle**
+
+Incoming Request
+
+GET /tenants/:tenantId/classrooms
+
+Authentication Guard
+
+Xác thực access token
+
+Tenant Resolution
+
+Xác định workspace đang truy cập
+
+Membership Guard
+
+Kiểm tra user thuộc tenant
+
+Permission Guard
+
+Kiểm tra quyền classrooms.read
+
+Entitlement Guard
+
+Kiểm tra tính năng của gói dịch vụ
+
+Business Service
+
+Thực thi nghiệp vụ
+
+Tenant-aware Repository
+
+Chỉ truy vấn dữ liệu thuộc tenant
+
+Ví dụ API:
+
+```
+@Get()
+@RequirePermissions('classrooms.read')
+async findAll(
+  @CurrentTenant() tenant: TenantContext,
+) {
+  return this.classroomService.findAll(
+    tenant.tenantId,
+  );
+}
+```
+
+Tại Repository:
+
+```
+async findById(tenantId: string, id: string) {
+  return this.classroomModel.findOne({
+    _id: id,
+    tenantId,
+  });
+}
+```
+
+Không nên chỉ tìm theo `_id`:
+
+```
+// Không an toàn trong hệ thống multi-tenant
+return this.classroomModel.findById(id);
+```
+
+Authentication và RBAC không tự động đảm bảo tenant isolation. Một user có quyền đọc lớp học tại tenant A vẫn phải bị ngăn truy cập lớp học tại tenant B.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://docs.aws.amazon.com\&sz=32)
+
+SaaS Architecture Fundamentals+1
+
+
+
+Ngoài database, cần áp dụng tenant isolation trên Redis, BullMQ jobs, WebSocket rooms, file storage, search index, export dữ liệu và các báo cáo thống kê.
+
+Ví dụ:
+
+```
+Redis:
+tenant:{tenantId}:classrooms:{classroomId}
+
+Storage:
+tenants/{tenantId}/courses/{courseId}/video.mp4
+
+Socket.IO:
+tenant:{tenantId}:class:{classId}
+```
+
+## **8. Role-Based Access Control**
+
+Mình đề xuất sử dụng Permission-based RBAC thay vì hard-code toàn bộ quyền theo enum role.
+
+| Permission          | Owner | Admin | Teacher | Accountant | Student |
+| ------------------- | ----- | ----- | ------- | ---------- | ------- |
+| tenant.manage       | ✓     | —     | —       | —          | —       |
+| members.manage      | ✓     | ✓     | —       | —          | —       |
+| courses.create      | ✓     | ✓     | ✓       | —          | —       |
+| classrooms.manage   | ✓     | ✓     | ✓       | —          | —       |
+| assignments.create  | ✓     | ✓     | ✓       | —          | —       |
+| assignments.submit  | —     | —     | —       | —          | ✓       |
+| exams.manage        | ✓     | ✓     | ✓       | —          | —       |
+| tuition.manage      | ✓     | ✓     | —       | ✓          | —       |
+| reports.financial   | ✓     | ✓     | —       | ✓          | —       |
+| subscription.manage | ✓     | —     | —       | —          | —       |
+
+Đây là các role mặc định. Với Organization, quản trị viên có thể tạo custom role như Academic Manager, Consultant, Teaching Assistant hoặc Branch Manager.
+
+Ngoài role, cần kiểm tra phạm vi tài nguyên. Chẳng hạn, giáo viên có quyền `assignments.create` nhưng chỉ được giao bài cho những lớp mà mình phụ trách.
+
+## **9. Subscription và Business Model**
+
+Không nên ràng buộc trực tiếp `TenantType` với `SubscriptionPlan`.
+
+- Tenant Type xác định mô hình vận hành.
+- Subscription Plan xác định tính năng và giới hạn được sử dụng.
+
+### **Đề xuất các gói SaaS**
+
+PersonalOrganization
+
+**Free**
+
+# **0đ**
+
+/tháng
+
+Học viên
+
+10
+
+Giáo viên
+
+1
+
+Lớp học
+
+2
+
+Storage
+
+500 MB
+
+AI Features
+
+Giới hạn
+
+Branding
+
+FunChinese
+
+**Starter**
+
+# **199.000đ**
+
+/tháng
+
+Học viên
+
+50
+
+Giáo viên
+
+1
+
+Lớp học
+
+10
+
+Storage
+
+5 GB
+
+AI Features
+
+Có quota
+
+Branding
+
+Tùy chỉnh
+
+**Pro**
+
+# **399.000đ**
+
+/tháng
+
+Học viên
+
+200
+
+Giáo viên
+
+1
+
+Lớp học
+
+Không giới hạn
+
+Storage
+
+20 GB
+
+AI Features
+
+Có quota cao hơn
+
+Branding
+
+Tùy chỉnh
+
+Giá và quota minh họa để thiết kế business model, chưa phải giá bán đã được khảo sát thị trường.
+
+Ví dụ cấu hình plan:
+
+```
+{
+  code: 'personal_starter',
+  allowedTenantTypes: ['personal'],
+
+  price: 199000,
+  currency: 'VND',
+  billingCycle: 'monthly',
+
+  limits: {
+    maxStudents: 50,
+    maxTeachers: 1,
+    maxClassrooms: 10,
+    storageMB: 5120,
+  },
+
+  features: {
+    customBranding: true,
+    customDomain: false,
+    aiSpeaking: true,
+    examBuilder: true,
+    multiBranch: false,
+    customRoles: false,
+  }
+}
+```
+
+Cần phân biệt hai luồng thanh toán:
+
+| Loại              | Người trả tiền      | Người nhận          |
+| ----------------- | ------------------- | ------------------- |
+| SaaS Subscription | Giáo viên/trung tâm | FunChinese          |
+| Student Tuition   | Học viên            | Giáo viên/trung tâm |
+
+Hai luồng này nên có nghiệp vụ và dữ liệu riêng, dù có thể dùng chung payment gateway.
+
+## **10. Cấu trúc codebase NestJS đề xuất**
+
+Không cần tạo backend riêng cho Personal và Organization.
+
+```
+src/
+├── core/
+│   ├── auth/
+│   ├── users/
+│   ├── tenant-context/
+│   ├── guards/
+│   ├── decorators/
+│   └── database/
+│
+├── modules/
+│   ├── platform/
+│   │   ├── tenants/
+│   │   ├── plans/
+│   │   ├── subscriptions/
+│   │   ├── entitlements/
+│   │   └── billing/
+│   │
+│   ├── workspace/
+│   │   ├── members/
+│   │   ├── roles/
+│   │   ├── permissions/
+│   │   ├── invitations/
+│   │   ├── branding/
+│   │   └── branches/
+│   │
+│   ├── lms/
+│   │   ├── courses/
+│   │   ├── lessons/
+│   │   ├── classrooms/
+│   │   ├── enrollments/
+│   │   ├── assignments/
+│   │   ├── submissions/
+│   │   ├── attendance/
+│   │   └── schedules/
+│   │
+│   ├── learning-engine/
+│   │   ├── vocabulary/
+│   │   ├── flashcards/
+│   │   ├── practice/
+│   │   ├── hsk-exams/
+│   │   ├── ai-speaking/
+│   │   └── gamification/
+│   │
+│   └── center-management/
+│       ├── students/
+│       ├── teachers/
+│       ├── staff/
+│       ├── tuition/
+│       ├── payroll/
+│       ├── crm/
+│       └── reports/
+│
+├── infrastructure/
+│   ├── redis/
+│   ├── queue/
+│   ├── storage/
+│   ├── notifications/
+│   └── monitoring/
+│
+└── workers/
+```
+
+Personal và Organization sử dụng chung các module. Sự khác biệt nằm ở permissions, entitlement, quota và các business rules.
+
+## **11. Luồng onboarding**
+
+### **Personal**
+
+1. Đăng ký tài khoản
+2. Chọn Personal Workspace
+3. Nhập tên lớp/trung tâm
+4. Chọn gói dịch vụ
+5. Tạo workspace tự động
+6. Tạo khóa học đầu tiên
+7. Mời học viên
+8. Bắt đầu giảng dạy
+
+### **Organization**
+
+1. Đăng ký tài khoản
+2. Chọn Organization
+3. Cấu hình thông tin tổ chức
+4. Chọn gói dịch vụ
+5. Tạo workspace tự động
+6. Mời giáo viên, nhân viên
+7. Tạo khóa học và lớp học
+8. Tuyển sinh và vận hành
+
+Khi onboarding hoàn tất, hệ thống tự động khởi tạo tenant, owner membership, default roles, subscription và branding mặc định.
+
+## **12. Roadmap triển khai từ codebase FunChinese**
+
+Mình sẽ không triển khai toàn bộ ERP ngay từ đầu. Nên ưu tiên đưa sản phẩm tới trạng thái có thể sử dụng và bán được cho giáo viên cá nhân trước.
+
+### **Phase 0 — Audit & Refactor**
+
+1–2 tuần
+
+Kiểm tra codebase, schema, authentication, ownership dữ liệu và migration strategy.
+
+### **Phase 1 — SaaS Foundation**
+
+2–3 tuần
+
+Tenant, Membership, RBAC, Tenant Isolation, Workspace Switcher, Plan và Entitlement.
+
+### **Phase 2 — Personal MVP**
+
+4–6 tuần
+
+Course, Classroom, Enrollment, Assignment, Student Portal, tích hợp Learning Engine hiện tại.
+
+### **Phase 3 — Monetization**
+
+2–3 tuần
+
+Subscription Payment, Tuition, Quota, Branding, Public Website, Platform Dashboard.
+
+### **Phase 4 — Organization**
+
+4–6 tuần
+
+Multi-teacher, Staff, Custom Roles, Branch, CRM, Advanced Reports.
+
+### **Phase 5 — Enterprise**
+
+Mở rộng sau MVP
+
+White-label, Custom Domain, Payroll, Advanced Analytics, Dedicated Database.
+
+Đây là ước lượng sơ bộ theo phạm vi chức năng, chưa dựa trên việc kiểm tra trực tiếp codebase và nguồn lực triển khai thực tế của bạn.
+
+## **13. Checklist chuyển đổi codebase hiện tại**
+
+## **Migration Checklist**
+
+0/19
+
+**Database**
+
+Phân loại entity Global, Tenant và User-owned
+
+Bổ sung tenantId cho các entity thuộc workspace
+
+Thiết kế compound index theo tenantId
+
+Migration dữ liệu và kiểm tra tính toàn vẹn
+
+**Backend**
+
+Implement Tenant và Membership modules
+
+Implement TenantContext và Guards
+
+Refactor Repository để tenant-aware
+
+Implement RBAC và Entitlement
+
+Cô lập Redis, Queue, WebSocket và Storage
+
+**Frontend**
+
+Workspace Onboarding
+
+Workspace Switcher
+
+Dynamic Navigation theo permissions
+
+Tenant Dashboard
+
+Tenant Branding và Routing
+
+**Testing & Deployment**
+
+Cross-tenant access integration tests
+
+Kiểm thử quota và concurrent requests
+
+Kiểm thử migration và rollback
+
+Backup production
+
+Monitoring theo tenant
+
+&#x20;Sao chép checklist
+
+## **14. Định hướng sản phẩm dài hạn**
+
+Mình nghĩ không nên giới hạn kiến trúc SaaS này chỉ dành cho tiếng Trung.
+
+## **Education SaaS Core**
+
+Tenant · LMS · CRM · Billing · Analytics
+
+# **🇨🇳**
+
+Chinese
+
+HSK
+
+# **🇬🇧**
+
+English
+
+IELTS
+
+# **🇯🇵**
+
+Japanese
+
+JLPT
+
+# **🇰🇷**
+
+Korean
+
+TOPIK
+
+FunChinese sẽ là sản phẩm đầu tiên sử dụng Education SaaS Core. Sau này, bạn có thể mở rộng sang các trung tâm tiếng Anh, tiếng Nhật và tiếng Hàn mà không cần viết lại hệ thống quản lý.
+
+Tuy nhiên, nên xây dựng tiếng Trung thật tốt trước khi mở rộng Learning Engine sang các ngôn ngữ khác.
+
+## **15. Kiến trúc mình đề xuất chốt**
+
+| Thành phần            | Giải pháp                          |
+| --------------------- | ---------------------------------- |
+| Architecture          | Modular Monolith                   |
+| Multi-tenancy         | Shared Database + Tenant Isolation |
+| Tenant Types          | Personal, Organization             |
+| Identity              | Global User + Tenant Membership    |
+| Authorization         | RBAC + Resource Scope              |
+| Feature Control       | Subscription Entitlement           |
+| Backend               | Tái sử dụng Next.js API + Prisma/PostgreSQL; xem cập nhật phần 16 |
+| Frontend              | Tái sử dụng Next.js FunChinese     |
+| Background Processing | Worker đọc job từ DB đang có; Redis/BullMQ là phương án mở rộng |
+| Deployment            | Nginx + PM2 + Cloudflare           |
+| Monitoring            | Grafana + Loki + Prometheus        |
+| Business Model        | SaaS Subscription                  |
+| First Target Customer | Giáo viên tiếng Trung độc lập      |
+
+**Ưu tiên quan trọng nhất hiện tại là thiết kế SaaS Foundation.** Chưa nên bắt đầu bằng giao diện quản lý trung tâm, quản lý học phí hay CRM. Bạn cần hoàn thiện Tenant, Membership, Permission, Data Isolation và Subscription trước, rồi mới refactor từng module của FunChinese để hoạt động trong môi trường multi-tenant.
+
+Ghi chú nguồn gốc: phần 1–15 ban đầu là định hướng kiến trúc trước khi audit repository. Phần bổ sung dưới đây đã đối chiếu source FunChinese và tài liệu chính thức. Cần giữ nguyên khả năng học độc lập của người dùng hiện tại trong migration, tránh bắt buộc tất cả học viên cũ phải thuộc một trung tâm.
+
+---
+
+## **16. Cơ sở nghiên cứu và hiện trạng đã xác minh**
+
+Ngày tra cứu: **30/11/2026**. Nghiên cứu này gồm đối chiếu repository và nghiên cứu tài liệu sơ cấp của Moodle, 1EdTech, Thinkific, TutorCruncher, AWS, Microsoft, PostgreSQL, OWASP và Stripe. Đây là nghiên cứu mô hình/hành vi sản phẩm và kỹ thuật; chưa phải khảo sát khách hàng Việt Nam, xác thực giá bán hoặc tư vấn pháp lý.
+
+Quy ước:
+
+- **Hiện trạng:** có bằng chứng trong source hiện tại.
+- **Tham chiếu:** hành vi hoặc nguyên tắc được nguồn chính thức mô tả.
+- **Đề xuất LinguaCraft:** quyết định thiết kế rút ra cho dự án; nguồn tham khảo không tự động biến đề xuất thành yêu cầu bắt buộc.
+- **Cần chốt:** lựa chọn kinh doanh chưa được chủ sản phẩm xác nhận.
+
+### **16.1. Những điểm cần sửa trong giả định ban đầu**
+
+| Hạng mục | Hiện trạng đã kiểm tra | Hướng triển khai đề xuất |
+| --- | --- | --- |
+| Backend | Next.js 16.2.1 API routes; Prisma 5.22; PostgreSQL | Mở rộng modular monolith hiện có; NestJS ở phần 5/10 là lựa chọn tương lai |
+| Identity | NextAuth Credentials, User toàn cục, role teacher/student | Thêm Membership và quyền theo workspace; giữ identity hiện có |
+| Tenant | Schema chưa có Tenant, Membership, SaaS Plan/Subscription hoặc tenantId | Xây foundation trước khi mở tenant thứ hai |
+| Lớp học | Class, ClassMember, ClassLesson, khóa bổ sung, lịch và session đã có | Mở rộng ownership và enrollment trên mô hình hiện hữu |
+| Nội dung | Course → Chapter → Lesson; Vocabulary, HSK, flashcard | Tái sử dụng engine, bổ sung nguồn sở hữu/quyền sử dụng/revision |
+| Background jobs | Worker exam/vocabulary/reminder và job trong database | Truyền scope vào job, kiểm tra lại khi chạy; chưa cần thay queue để làm MVP |
+| Media | S3 private và presigned URL | Kiểm tra ownership trước cấp URL; bổ sung namespace tenant |
+| UI preview | ui_ux/main.html, CSS/JS và local demo state | Kiểm chứng trải nghiệm; chưa là RBAC, billing hay isolation production |
+
+Bằng chứng: `package.json`, `prisma/schema.prisma`, `src/auth.ts`, `src/app/api/admin/classes/route.ts`, `src/lib/media-storage.ts`, `scripts/exam-worker.ts`.
+
+### **16.2. Ba phát hiện có tác động trực tiếp đến business**
+
+1. `src/app/api/admin/classes/route.ts` đang truy vấn lớp theo tên/trạng thái, chưa có scope tenant. Quyền teacher hiện tại không thể được chuyển nguyên trạng sang mô hình nhiều trung tâm.
+2. Endpoint `src/app/api/admin/assignments/[assignmentId]/grade/[submissionId]/route.ts` nhận điểm 0–10 và lưu totalScore = score × 10. Endpoint lấy submission theo ID; khi mở rộng cần kiểm tra cả tenant, assignment, lớp và người phụ trách. Một số feature doc còn mô tả request chấm khác source.
+3. `src/lib/xp.ts` tăng classXp cho mọi lớp đang mở mà user tham gia. Nếu học tại A và B, hoạt động ở A có thể làm tăng thành tích B nếu giữ nguyên quy tắc. Cần bổ sung nguồn hoạt động trước khi dùng leaderboard đa trung tâm.
+
+Không thay những phát hiện này bằng việc thêm menu workspace ở frontend. Chúng phải trở thành tiêu chí của backend và migration.
+
+## **17. Mô hình kinh doanh và khách hàng đầu tiên**
+
+### **17.1. Giá trị cốt lõi cần bán**
+
+**Đề xuất:** LinguaCraft giúp giáo viên/trung tâm hoàn thành một vòng dạy–học có thể theo dõi: tổ chức lớp → giao nội dung → nhận bài → phản hồi → thấy tiến bộ. Multi-tenancy là năng lực phục vụ nhiều khách hàng độc lập.
+
+| Phân khúc | Người quyết định/trả tiền | Người dùng hằng ngày | Kết quả cần kiểm chứng |
+| --- | --- | --- | --- |
+| Giáo viên độc lập | Owner kiêm Teacher | Giáo viên và học viên | Tạo lớp, nhận bài, trả bài nhanh; giảm tổng hợp thủ công |
+| Trung tâm nhỏ | Owner hoặc quản lý học vụ | Admin, Teacher, Student | Phân công rõ lớp, theo dõi tiến độ và bài chờ chấm |
+| Trung tâm nhiều cơ sở | Ban điều hành | Học vụ, nhân sự, kế toán | Quyền theo chi nhánh, báo cáo và vận hành nhiều đội ngũ |
+| Người tự học | User tự quyết định | Student độc lập | Tiếp tục học HSK/flashcard và giữ lịch sử cá nhân |
+
+Đề xuất thứ tự tiếp cận: giáo viên độc lập → trung tâm nhỏ → nhiều chi nhánh. Đây là giả thuyết giảm phạm vi, chưa là kết luận thị trường. Nếu khách hàng đầu tiên thực tế là trung tâm, đưa nhiều teacher và phân công lớp vào MVP; chưa cần đưa payroll/ERP đầy đủ vào cùng đợt.
+
+### **17.2. Những mô hình doanh thu cần phân biệt**
+
+- **SaaS subscription:** workspace trả phí để sử dụng công cụ và hạn mức.
+- **Nội dung trả phí:** giấy phép dùng catalog/đề hoặc bộ học liệu; chỉ mở khi xác định được quyền thương mại nội dung.
+- **Usage add-on:** AI, storage hoặc dịch vụ phát sinh chi phí; đơn vị tính và cảnh báo phải rõ trước khi dùng.
+- **Dịch vụ triển khai:** nhập dữ liệu, onboarding, hỗ trợ tùy chỉnh nếu có nhu cầu thực tế.
+- **Thu hộ học phí/marketplace:** một mô hình vận hành riêng, kéo theo đối soát, hoàn tiền, tranh chấp và trách nhiệm các bên; chưa tự đưa vào MVP.
+
+Không cộng học phí của trung tâm vào doanh thu SaaS của LinguaCraft. Không coi tổng giá các gói đang chọn trong UI là doanh thu thực nhận.
+
+### **17.3. Kiểm chứng thương mại trước khi chốt giá**
+
+Đề xuất phỏng vấn và pilot với các nhóm có quy mô lớp khác nhau. Các mốc số lượng/thời gian sẽ được đặt khi lập kế hoạch pilot, không suy ra từ tài liệu sản phẩm của đối thủ.
+
+Nội dung cần kiểm chứng:
+
+1. Quy trình đang dùng: công cụ giao bài, nhận file, nhắc deadline, chấm và báo cáo; yêu cầu xem ví dụ đã ẩn danh.
+2. Tần suất và thời gian xử lý từng tác vụ, sự cố gần nhất, chi phí chuyển đổi và quyền sở hữu học liệu.
+3. Người duyệt ngân sách, người triển khai và người phải thay thói quen có trùng nhau không.
+4. Cho dùng thử trọn vòng dạy–học; đo hành vi thực, không chỉ hỏi “có thích giao diện không”.
+5. Thử cấu trúc gói và đơn vị tính với một đề nghị cụ thể; ghi nhận lý do từ chối, giới hạn cần và cam kết trả tiền nếu có.
+
+Điều kiện học được từ pilot: có lớp và học viên thực, bài nộp thực, giáo viên phản hồi và quay lại sử dụng. Tài khoản được tạo nhưng chưa vận hành lớp chưa đủ chứng minh product fit.
+
+## **18. Mô hình nghiệp vụ: Identity, Membership và Enrollment**
+
+### **18.1. Tách đúng các quan hệ**
+
+1EdTech mô tả Course như chương trình học có thể dùng cho nhiều Class; Enrollment gắn người dùng vào lớp. Moodle cũng tách ghi danh khỏi việc gán role theo context. Đây là cơ sở tham khảo để tránh biến “thành viên workspace” thành quyền truy cập tất cả khóa. [S1][S2]
+
+Đề xuất mô hình khái niệm LinguaCraft:
+
+```text
+User (identity toàn cục)
+  └─ Membership (tenant, trạng thái, role)
+       ├─ TeachingAssignment (các lớp được phân công)
+       └─ ClassEnrollment (các lớp được học)
+
+Tenant
+  ├─ Course → Chapter → Lesson / revision
+  ├─ Class → Schedule → Session → Attendance
+  ├─ Assignment → Submission / attempt → Grade / revision
+  └─ Subscription → Entitlement + Usage/Quota
+
+Platform catalog → quyền sử dụng nội dung → tenant/class
+Independent learning → user + nội dung/phiên bản, không buộc có tenant
+```
+
+Sơ đồ mô tả nghiệp vụ, chưa chỉ định phải tạo đúng số bảng trên. `ClassMember` có thể được mở rộng thành enrollment; tránh lưu hai quan hệ song song rồi để lệch dữ liệu.
+
+### **18.2. Ví dụ xuyên suốt**
+
+Mai là Owner workspace A, Teacher trung tâm B, Student trung tâm C. Một identity đăng nhập. Tại B, Mai chỉ thấy lớp được phân công và không quản lý subscription nếu chưa được cấp quyền. Rời B vẫn giữ quyền owner A và hồ sơ tự học. B giữ nội dung/bài nộp thuộc B theo chính sách đã công bố.
+
+Một học viên học ba lớp trong A: một membership, ba enrollments, không tự động tính ba learner seats. Điểm trong từng lớp và quyền xem bài phải theo enrollment tương ứng.
+
+### **18.3. Mời và gia nhập**
+
+| Thực thể | Trạng thái đề xuất | Điều kiện chuyển |
+| --- | --- | --- |
+| Invitation | pending → accepted / expired / revoked | Đúng người nhận đã xác thực, chưa hết hạn, người mời và workspace còn hợp lệ |
+| Membership | invited → active → suspended / removed | Được chấp nhận/cấp quyền; thay đổi có actor và lý do |
+| Enrollment | pending → active → completed / withdrawn / suspended | Đủ điều kiện lớp, còn chỗ, quyền người ghi danh và thời hạn hợp lệ |
+
+- Email có identity sẵn: xác minh rồi liên kết; không tự tạo User thứ hai hoặc cho người mời đổi mật khẩu identity đó.
+- Invitation có role/lớp: kiểm tra lại ở lúc accept, không chỉ lúc gửi.
+- Membership đã có: ghi danh thêm lớp không tạo membership mới.
+- Mã lớp là phương thức đăng ký lớp có chính sách; không cấp quyền teacher/admin chỉ vì biết mã.
+- Import hàng loạt cần preview, báo lỗi từng dòng, chống trùng và kết quả đối soát; không để “thành công một phần” bị hiển thị như hoàn tất toàn bộ.
+- Người trả học phí có thể khác người học. Chưa mặc định mở role Parent/Guardian; chỉ bổ sung sau khi xác nhận phân khúc cần và phạm vi thông tin được xem.
+
+### **18.4. Owner và nhân sự rời tổ chức**
+
+Đề xuất một primary owner cho MVP. Chuyển owner cần người nhận là membership hợp lệ, xác thực lại thao tác nhạy cảm và audit. Không cho owner cuối cùng tự rời workspace trước khi chuyển giao hoặc đóng workspace theo quy trình.
+
+Giáo viên nghỉ việc: thu hồi quyền theo membership/teaching assignment; phân công lại lớp và hàng chờ chấm. Giữ tên người tạo/chấm trong lịch sử. Ownership nội dung không tự chuyển theo người tạo file; phải theo tenant và thỏa thuận sử dụng nội dung.
+
+## **19. Quyền hiệu lực và phạm vi thao tác**
+
+### **19.1. Các điều kiện độc lập**
+
+```text
+Cho phép hành động =
+  identity hợp lệ
+  AND tenant cho phép hành động ở trạng thái hiện tại
+  AND membership hợp lệ
+  AND permission phù hợp
+  AND tài nguyên nằm trong phạm vi được giao
+  AND entitlement cho phép tính năng
+  AND các điều kiện nghiệp vụ của tài nguyên
+
+Tạo hoặc tiêu thụ tài nguyên còn phải qua quota/capacity.
+```
+
+Đây là đề xuất policy cho LinguaCraft. AWS lưu ý authentication/authorization không tự đảm bảo tenant isolation; vẫn cần kiểm soát tài nguyên theo tenant context. [S3]
+
+| Hành động | Phạm vi mặc định đề xuất | Điều không suy ra tự động |
+| --- | --- | --- |
+| Platform quản lý gói/tenant | Metadata và vận hành nền tảng | Không mặc định đọc bài nộp, audio, điểm của mọi tenant |
+| Owner quản lý workspace | Tenant sở hữu | Không được truy cập nội dung riêng tenant khác |
+| Admin vận hành | Tenant, ngoại trừ quyền owner/billing được tách | Không tự chuyển ownership hoặc mở hỗ trợ truy cập dữ liệu nhạy cảm |
+| Teacher tạo/giao/chấm | Lớp được phân công và học liệu được phép | Teacher cùng tenant không mặc nhiên xem mọi lớp |
+| Accountant xem học phí | Sổ học phí và học viên cần đối soát | Không cần bài làm, đáp án hoặc bản ghi âm |
+| Student học/nộp/xem điểm | Enrollment và kết quả bản thân | Không đọc bài/điểm riêng người khác |
+
+Nếu cần support truy cập dữ liệu tenant: tạo grant có phạm vi, thời hạn, người cấp, lý do và audit; có thể thu hồi. Không dùng nút impersonate không để lại dấu vết.
+
+### **19.2. UX cho trạng thái bị chặn**
+
+Phân biệt thông báo: “Bạn chưa được phân công lớp”, “Cần Owner đổi gói”, “Đã dùng hết hạn mức”, “Lớp đã kết thúc”, “Workspace đang tạm khóa”. Không dùng một thông báo nâng cấp gói cho mọi lỗi quyền.
+
+Menu có thể ẩn thao tác không phù hợp; server phải kiểm tra cùng quy tắc. Deep link, file URL, export, chatbot và worker phải đi qua phạm vi tương ứng. Khi form đang mở mà quyền thay đổi, lúc lưu phải kiểm tra lại và giữ nội dung nhập để người dùng có thể xử lý.
+
+## **20. Vòng đời dạy–học và các trạng thái cần bổ sung**
+
+### **20.1. Khóa học, lớp và lịch**
+
+Giữ Course → Chapter → Lesson hiện có. Class là đợt tổ chức dạy học với giáo viên, học viên, lịch, mốc học và kết quả. Một Course có thể dùng cho nhiều lớp; sửa Course không được âm thầm thay điều kiện hoàn thành của lớp đã học xong.
+
+Class hiện có active/closed. Với MVP có thể giữ hai trạng thái này; nếu thêm draft/published/archived phải định nghĩa việc gì bị chặn trong từng trạng thái, không thêm enum chỉ để trang trí UI.
+
+ClassSchedule là lịch lặp; ClassSession là buổi cụ thể. FunChinese đã có ngoại lệ nghỉ/bù. Mở rộng Organization cần kiểm tra xung đột thời gian giáo viên, phòng và chi nhánh trên session thực, gồm cả buổi học bù. Ghi timezone của workspace và hiển thị rõ cho người học ở múi giờ khác.
+
+### **20.2. Điểm danh và tính phí buổi học là hai chiều riêng**
+
+TutorCruncher có trường hợp buổi bị hủy nhưng vẫn tính phí theo chính sách. Điều đó cho thấy trạng thái buổi học không đủ suy ra toàn bộ nghĩa vụ thanh toán. [S4]
+
+Đề xuất tách:
+
+- Session: scheduled / completed / canceled, có lý do và actor; tương thích trạng thái đang có trước khi mở rộng.
+- Attendance theo từng học viên: present / absent / late / excused / not_recorded.
+- Billing decision: chưa đánh giá / tính phí / miễn phí / điều chỉnh; chỉ cần khi triển khai tuition.
+
+Ví dụ: cả lớp nghỉ do giáo viên vắng → hủy và xếp bù; học viên nghỉ có phép → có thể giữ hoặc không tính phí tùy hợp đồng; nghỉ sát giờ → có thể tính phí. Đây là lựa chọn tenant cần cấu hình/công bố, chưa chốt tự động trừ tiền.
+
+Đổi lịch sau khi đã thu tiền phải tạo điều chỉnh có lịch sử; không xóa buổi cũ để làm biến mất căn cứ thu. Nghỉ học không đồng nghĩa không đạt môn; đi học đủ không đồng nghĩa đã đạt năng lực.
+
+### **20.3. Giao, nộp, chấm và sửa điểm**
+
+Tái sử dụng Assignment, AssignmentAssignee, Submission và Grade đang có. UI cần làm rõ:
+
+1. Đối tượng nhận: cả lớp hay học viên được chọn; học viên gia nhập sau có nhận bài cũ hay không.
+2. Deadline: thời điểm tuyệt đối, timezone, cho phép nộp muộn, số lần nộp và hạn riêng nếu được gia hạn.
+3. Bản nháp → đã nộp → đã chấm; giao lại bài và lần nộp cần có dấu vết.
+4. Điểm tự động khác điểm cuối; teacher duyệt phần cần đánh giá và công bố kết quả theo chính sách.
+5. Sửa điểm cần actor, thời gian, giá trị cũ/mới và lý do; notification/XP không phát trùng khi retry.
+
+Trước khi chấm phải xác minh submission thuộc assignment trong URL, lớp cùng tenant, học viên hợp lệ và teacher được phân công. Không chỉ kiểm tra `submissionId` tồn tại.
+
+### **20.4. Hoàn thành, đạt chuẩn và chứng nhận**
+
+Moodle phân biệt báo cáo course completion với điều kiện hạn chế truy cập. Vì vậy đề xuất tách “đã xem/đã làm”, “đạt yêu cầu” và “được mở bài tiếp theo” thành các quyết định có thể giải thích. [S5]
+
+Ví dụ điều kiện hoàn thành một lớp HSK: hoàn thành các bài bắt buộc + nộp các bài bắt buộc + đạt điểm kết thúc theo policy đã chốt cho lớp. Không tự gán “đạt HSK” chỉ từ XP hoặc tỷ lệ xem bài.
+
+Thinkific cho phép học viên xem/tải certificate đã cấp dù quyền truy cập khóa đã hết. LinguaCraft có thể áp dụng ý tưởng tách quyền xem thành tích với quyền tiếp tục sử dụng nội dung; đây là đề xuất, chưa phải chính sách đã chốt. [S6]
+
+Nếu cấp certificate sau này: giữ snapshot tên, khóa/phiên bản, điều kiện đạt, người/đơn vị cấp, ngày cấp và ID tra cứu; hỗ trợ sửa thông tin/thu hồi có lịch sử. Không gọi chứng nhận hoàn thành nội bộ là chứng chỉ HSK chính thức.
+
+## **21. Học liệu chung, nội dung riêng và tiến độ học**
+
+### **21.1. Ba chế độ nội dung đề xuất**
+
+| Chế độ | Ai sở hữu/cập nhật | Tenant làm gì được | Ảnh hưởng khi bản gốc đổi |
+| --- | --- | --- | --- |
+| Platform catalog | Platform | Dùng theo entitlement/license | Lớp/attempt giữ revision đã chọn |
+| Tenant-private | Tenant | Soạn, phân công, xuất bản nội bộ | Chỉ tác động tenant theo quy trình publish |
+| Bản sao từ catalog | Tenant sở hữu bản chỉnh sửa, lưu nguồn | Tùy chỉnh nếu license cho phép | Không tự đồng bộ đè bản sao |
+
+“Được xem”, “được dùng để giao bài”, “được chỉnh sửa”, “được phân phối lại” là các quyền khác nhau. Nội dung có sẵn trong repository chưa đủ xác nhận mọi quyền thương mại, nhất là học liệu nhập từ PDF hoặc bên thứ ba.
+
+### **21.2. Revision và việc học đang diễn ra**
+
+ExamRevision đã có thể dùng làm mẫu tư duy cho các nội dung có yêu cầu ổn định. Không nhất thiết tạo revision đầy đủ cho mọi text ở MVP, nhưng đề thi/bài đã nộp phải truy hồi được câu hỏi, đáp án và rubric đã dùng.
+
+Khi thêm/xóa bài bắt buộc trong khóa đang dạy: hiển thị tác động đến completion, chọn áp dụng cho cohort mới hay cập nhật có thông báo. Kết quả đã cấp/chứng nhận đã chốt không được tự biến mất do mẫu số số bài thay đổi.
+
+### **21.3. Tự học và học theo trung tâm**
+
+Đề xuất giữ ba lớp dữ liệu:
+
+1. Hồ sơ học cá nhân: lịch sử tự học và thiết lập người dùng.
+2. Tiến độ theo enrollment: nội dung được giao, phiên bản, deadline và điều kiện đạt của lớp.
+3. Bằng chứng kết quả: attempt, submission, grade và sự kiện hoàn thành gắn đúng nguồn.
+
+Được kế thừa kiến thức đã học khác việc được miễn yêu cầu lớp. Chỉ cho chuyển/miễn tiến độ giữa khóa/lớp khi có rule và quyền xác nhận; mặc định không tự nhập điểm từ trung tâm khác.
+
+### **21.4. XP và leaderboard**
+
+Đề xuất sự kiện học có `userId`, scope, resource/attempt, loại hoạt động, số XP, thời điểm, khóa chống trùng và policy version. XP cá nhân tổng có thể vẫn tồn tại; leaderboard tenant/class chỉ lấy sự kiện đủ điều kiện của phạm vi đó.
+
+Học flashcard tự do không tự tăng leaderboard mọi trung tâm; một bài được giao cho nhiều lớp cần định nghĩa rõ cấp một lần hay từng hoạt động riêng. Khi sửa grade hoặc thu hồi kết quả, tạo adjustment thay vì sửa âm thầm lịch sử. Tránh biến kho XP thành thước đo doanh thu, năng lực ngoại ngữ hoặc bằng chứng điểm danh.
+
+## **22. Subscription, entitlement và quota có thể vận hành được**
+
+### **22.1. Những khái niệm phải tách**
+
+| Khái niệm | Câu hỏi trả lời |
+| --- | --- |
+| TenantType | Đây là giáo viên độc lập hay tổ chức nhiều nhân sự? |
+| Plan/Price | Khách hàng mua gói nào, giá nào, chu kỳ nào? |
+| Subscription | Hợp đồng có hiệu lực từ khi nào, đang ở trạng thái gì? |
+| Entitlement | Workspace được sử dụng tính năng nào trong thời gian nào? |
+| Permission | Người này được làm hành động nào? |
+| Quota/Usage | Còn bao nhiêu dung lượng/suất/đơn vị trong kỳ? |
+| Capacity lớp | Lớp còn chỗ nhận học viên không? |
+
+Stripe cung cấp mô hình feature gắn product và active entitlements để cấp/thu hồi quyền sử dụng. LinguaCraft có thể dùng mô hình dữ liệu tương tự mà chưa chọn Stripe làm gateway. [S7]
+
+### **22.2. Catalogue gói và giá minh họa**
+
+Giá Free/Starter/Pro trong phần 9 là phương án thử nghiệm. Business và các số quota trong `ui_ux/linguacraft.js` cũng là dữ liệu demo, không phải báo giá đã duyệt. Hiện Pro trong preview có 5 teachers/40 classes, khác ví dụ Personal Pro một teacher/lớp không giới hạn ở phần 9.
+
+Đề xuất trước khi công bố: lập catalogue versioned, mỗi price gắn tiền tệ/chu kỳ, điều kiện tenant type, entitlement, quota, ngày hiệu lực. Gói ngừng bán vẫn giữ tham chiếu cho hợp đồng cũ. Thay giá tương lai không ghi đè số tiền hóa đơn lịch sử. “Không giới hạn lớp” chỉ công bố sau khi hiểu chi phí và ràng buộc sử dụng.
+
+### **22.3. Cách đếm quota — đề xuất mặc định để thử nghiệm**
+
+| Quota | Đơn vị đề xuất | Khi tăng/giảm | Trường hợp cần giải thích trong UI |
+| --- | --- | --- | --- |
+| Learner seats | User duy nhất có membership student active trong tenant | Kích hoạt/tạm dừng membership | Học nhiều lớp tính một; có cần seat tự học không? |
+| Teacher seats | User active có quyền giảng dạy, gồm owner đang dạy | Phân công quyền dạy/thu hồi | Admin không giảng dạy có thể không chiếm teacher seat |
+| Active classes | Lớp đang mở | Mở/đóng lớp | Lớp đóng giữ lịch sử, mở lại phải kiểm tra quota |
+| Storage | Byte tenant sở hữu + phần upload đang giữ chỗ | Reserve upload/commit/delete hoàn tất | File catalog không tính lặp; file trùng và retention cần policy |
+| AI usage | Đơn vị có định nghĩa theo tác vụ/kỳ | Reserve → consumed / released | Job thất bại/retry/hủy có cách tính rõ |
+
+Pending invitation có thể giữ chỗ hoặc chỉ kiểm quota lúc accept; cần chọn một chính sách và công bố. Đề xuất MVP không tính tiền lời mời chưa accept; accept phải kiểm tra quota và không nhận quá mức khi nhiều người chấp nhận đồng thời. Nếu muốn đảm bảo chỗ, bổ sung reservation có hạn sử dụng.
+
+Quota phải là thao tác nhất quán khi ghi dữ liệu, không phải `count` rồi `create` rời nhau. Hai yêu cầu tranh suất cuối: chỉ một yêu cầu được chấp nhận. Khoảng thời gian usage AI phải xác định theo chu kỳ hợp đồng; timezone/reset và carry-over không để frontend tự tính.
+
+### **22.4. Vòng đời thanh toán và quyền truy cập**
+
+Đề xuất lưu riêng `billingStatus`, `accessMode`, `tenantStatus`; không tạo một enum quá lớn trộn ba nghĩa.
+
+| Tình huống | Access mode đề xuất | Chính sách còn cần chốt |
+| --- | --- | --- |
+| Trial có hiệu lực | Tính năng trial và quota trial | Số ngày, cần thông tin thanh toán hay không |
+| Hợp đồng active | Entitlement hiện hành | Ngày hiệu lực nâng gói, prorate nếu có |
+| Thanh toán trễ | Grace hoặc restricted theo hợp đồng | Bao lâu, thao tác nào tiếp tục, ai được nhắc |
+| Hạ gói dưới usage | Giữ lịch sử; chặn tạo mới ở phần vượt | Ngày hiệu lực và cách xử lý vượt quota |
+| Hủy cuối kỳ | Giữ quyền tới thời điểm hiệu lực | Khả năng rút yêu cầu hủy |
+| Hết hợp đồng | Read/export trong khoảng cho phép hoặc deactivated | Thời gian lưu, quyền học viên và quy trình offboard |
+| Tenant bị đình chỉ | Hạn chế riêng theo lý do vận hành | Không tự suy ra invoice được miễn hoặc đã hoàn tiền |
+
+Microsoft phân biệt deactivation tạm thời và offboarding, đồng thời yêu cầu quyết định retention/re-onboarding. Chính sách access trong bảng là đề xuất LinguaCraft. [S8]
+
+Stripe ghi rõ `active` không đảm bảo mọi invoice cũ đều được trả. Vì vậy báo cáo công nợ và quyền truy cập cần đối soát các đối tượng liên quan, không chỉ nhìn một nhãn subscription. [S9]
+
+### **22.5. Thanh toán không đồng bộ và đối soát**
+
+Stripe mô tả webhook có thể lặp và không bảo đảm thứ tự. Đề xuất triển khai gateway bất kỳ theo nguyên tắc: xác minh nguồn sự kiện, lưu event ID, xử lý idempotent, truy hồi trạng thái hiện tại khi cần và có reconciliation định kỳ. [S10]
+
+MVP có thể xác nhận chuyển khoản thủ công: có người duyệt, chứng từ tham chiếu, số tiền/tiền tệ/kỳ, audit và chống ghi nhận trùng. Trang redirect “thành công” chưa là bằng chứng đã thu được tiền. Việc đổi gói có hiệu lực phải gắn một sự kiện có thể truy hồi.
+
+## **23. Học phí, doanh thu và mô hình vận hành trung tâm**
+
+### **23.1. Cần chốt loại hình thu trước khi viết màn hình**
+
+| Loại hình | Đối tượng tính phí | Ngoại lệ chính |
+| --- | --- | --- |
+| Trọn khóa | Enrollment hoặc hợp đồng khóa | Học thử, giảm giá, chuyển lớp, nghỉ giữa khóa |
+| Theo tháng/kỳ | Học viên + kỳ | Vào giữa tháng, nghỉ tạm, đổi lịch, prorate |
+| Theo buổi | Session/attendance + quyết định charge | Hủy sát giờ, học bù, miễn phí, số dư trả trước |
+| Gói số buổi | Credit/package và usage | Hết hạn, chuyển nhượng, hoàn số dư, bảo lưu |
+
+Đề xuất MVP chỉ chọn một loại hình phù hợp khách hàng pilot, có thể bắt đầu bằng theo dõi khoản thu thủ công. Không cố làm cả bốn khi chưa có quy trình đã được kiểm chứng.
+
+### **23.2. Dữ liệu tài chính tối thiểu khi triển khai**
+
+- Tuition agreement: người học/người trả, lớp/khóa, mức phí, chính sách và ngày hiệu lực.
+- Charge/invoice nội bộ: khoản phải thu và các dòng cấu thành; tài liệu này không mặc định là hóa đơn thuế.
+- Payment: khoản thực nhận, phương thức, tham chiếu, người ghi nhận.
+- Allocation: phân bổ payment vào một/nhiều khoản phải thu; hỗ trợ trả một phần.
+- Credit/adjustment/refund: điều chỉnh có tham chiếu gốc, lý do và phê duyệt.
+
+Công nợ tính từ các khoản đã phát hành trừ credit hợp lệ và tiền đã phân bổ; tiền thu khác số phải thu, khác doanh thu ghi nhận. Chốt định nghĩa từng báo cáo với người vận hành trước khi gọi chung là “doanh thu”. Không cập nhật/xóa trực tiếp giao dịch đã xác nhận để làm số đẹp.
+
+Ví dụ thuần minh họa: khoản phải thu 2.000.000đ, đã phân bổ tiền 800.000đ, có credit giảm 200.000đ → số còn phải thu 1.000.000đ. Khoản chuyển thừa cần giữ số dư hoặc hoàn theo policy, không coi tự động là học phí kỳ tiếp theo.
+
+### **23.3. Chuyển lớp, bảo lưu và nghỉ học**
+
+Không đổi `classId` rồi xóa dấu vết lớp cũ. Đề xuất kết thúc enrollment cũ với lý do, tạo enrollment mới và quyết định chuyển số dư/tiến độ riêng. Bài và điểm cũ thuộc lớp cũ; miễn bài mới cần quyết định có người duyệt.
+
+Nếu có payroll tương lai, khoản trả giáo viên dựa trên hợp đồng, buổi được xác nhận và policy tính công; không lấy tiền học viên đã trả làm công thức lương mặc định.
+
+## **24. AI như một tính năng có người chịu trách nhiệm**
+
+Đây là phân tích cho AI features của sản phẩm, không yêu cầu thêm một agent tự chạy vào UI preview.
+
+| Tác vụ | Người dùng hưởng lợi | Đầu ra cần kiểm chứng | Điểm kiểm soát |
+| --- | --- | --- | --- |
+| Sinh câu hỏi/bài tập | Teacher | Nội dung đúng cấp độ, đáp án/rubric kiểm tra được | Bản nháp → giáo viên duyệt → xuất bản |
+| Speaking/STT/TTS | Student/Teacher | Transcript/audio/feedback gắn attempt | Báo rõ lỗi âm thanh, trạng thái xử lý và cách thử lại |
+| Chatbot kiến thức | Người đang đăng nhập | Trả lời trong scope được phép, có nguồn | Không mở rộng quyền dữ liệu vì dùng AI |
+| Phân tích tiến độ | Teacher/Admin | Chỉ số theo lớp và giải thích được | Không suy diễn năng lực/chẩn đoán chỉ từ XP hoặc vài lượt làm bài |
+
+Đề xuất AI feedback và điểm chính thức là hai trường riêng. Teacher quyết định điểm cuối với tác vụ cần đánh giá; student có đường báo lỗi/khiếu nại. Nếu sau này cho phép auto-grade, phải xác định loại câu hỏi, rubric, độ tin cậy, cơ chế ghi đè và audit trước.
+
+AI job cần reservation usage, trạng thái queued/running/succeeded/failed/canceled, policy retry và timeout. Hoàn quota khi lỗi theo quy tắc công bố; không tính hai lần chỉ vì retry kỹ thuật. Giới hạn đồng thời theo tenant để một khách hàng không làm nghẽn toàn bộ hệ thống.
+
+Đề xuất dữ liệu gửi provider chỉ gồm phần cần cho tác vụ trong scope; loại thông tin định danh không cần thiết. Nội dung upload, tài liệu truy xuất và transcript là dữ liệu đầu vào, không phải chỉ dẫn cấp quyền. Giáo viên không được dùng chatbot để hỏi bài nộp tenant khác. Mô hình/provider, prompt/rubric version và thời điểm cần truy hồi được cho trường hợp sửa kết quả.
+
+## **25. Isolation, offboarding và migration bảo toàn dữ liệu**
+
+### **25.1. Biên tenant xuyên suốt**
+
+OWASP khuyến nghị coi tenant ID phía client như bộ chọn cần xác minh; truyền tenant context đã kiểm chứng xuống các thành phần xử lý và từ chối thao tác tenant-scoped thiếu context. Cần áp dụng cho query, cache, file, async job và audit. [S11]
+
+Đề xuất kiểm tra tại API/service và một biên database phù hợp; global catalog/self-study có scope riêng, không ép một tenant giả vào mọi endpoint. Relation write phải bảo đảm các tài nguyên liên kết thuộc đúng phạm vi: Class–Course, Assignment–Class, Submission–Assignment–Learner.
+
+### **25.2. PostgreSQL RLS và connection pooling**
+
+PostgreSQL mô tả table owner thường bypass RLS; superuser/BYPASSRLS cũng bypass; FORCE ROW LEVEL SECURITY có thể áp dụng cho owner. Bật RLS mà vẫn dùng role đặc quyền cho request không đủ tạo biên cách ly. [S12]
+
+Đề xuất nếu chọn RLS: tenant context đặt trong transaction, mọi query phụ thuộc dùng cùng transaction, runtime role không bypass và kiểm thử bằng đúng kết nối/pooling production. Không để context A còn trên connection rồi dùng cho request B. Đây là hướng kỹ thuật cần thử nghiệm với phiên bản PostgreSQL thực tế đang chạy; không suy ra phiên bản DB từ phiên bản tài liệu online.
+
+### **25.3. Rời tenant, xóa tenant và xóa User**
+
+Ba thao tác khác nhau. Membership bị gỡ không xóa identity hay tenant. Tenant offboarding không xóa quyền học của User tại tenant khác. User yêu cầu xóa dữ liệu có thể liên quan nhiều scope; cần quy trình phân loại dữ liệu, thẩm quyền xử lý và các nghĩa vụ lưu giữ được xác định riêng.
+
+Đề xuất offboard: xác nhận người có quyền → kiểm tra hợp đồng và tác vụ chờ → ngừng cấp quyền mới → export theo quyền → hết retention → xóa/anonymize theo danh mục → ghi nhận hoàn tất. Billing/audit có thể có vòng đời khác nội dung học. Không chốt số ngày retention/hoàn tiền trong UI trước khi có chính sách được duyệt. [S8]
+
+Backup có nhiều tenant: restore một tenant phải kiểm tra không chèn/ghi đè tenant khác. File presigned URL đã cấp có thời hạn riêng; thu hồi membership không nên được mô tả là làm mọi URL cũ hết hiệu lực ngay nếu kiến trúc chưa bảo đảm điều đó.
+
+### **25.4. Migration từ FunChinese**
+
+1. Lập danh mục bảng/tài nguyên theo scope: global identity, global catalog, legacy-owned, learner-owned, tenant-owned.
+2. Xác nhận ai sở hữu khóa/lớp cũ và ai là owner của workspace legacy; không tự gán theo role teacher.
+3. Thêm cấu trúc/field theo expand-first, backfill có báo cáo đối soát, tương thích code cũ.
+4. Bảo toàn user ID, enrollment lịch sử, submission/grade, media key và progress độc lập.
+5. Thiết lập biên V1/legacy trước khi tạo tenant mới nếu dùng chung DB như SAAS_PLAN.md đề xuất.
+6. Kiểm thử quyền, raw SQL, relation writes, jobs, file/export và rollback trên dữ liệu thử đại diện.
+7. Chỉ mở onboarding tenant mới sau khi đạt điều kiện isolation; không dùng demo frontend làm bằng chứng.
+
+Kế hoạch cũ có `/v2`, branch và process cụ thể; đó là bối cảnh tài liệu trước đây, cần xác nhận lại cho repository LinguaCraft. Không triển khai/đổi domain dựa chỉ vào phần research này.
+
+## **26. Cải tiến UI FunChinese theo nghiệp vụ đã phân tích**
+
+Giữ nền UI trong `src/app/admin`, `src/app/home/student`, theme trong `src/hooks/useAdminTheme.tsx`, tokens trong `src/app/globals.css`. `ui_ux/main.html` là điểm vào bản xem trước.
+
+| Khu vực | Giữ từ FunChinese | Bổ sung cần thiết | Trạng thái phải xem trước |
+| --- | --- | --- | --- |
+| Header/workspace switcher | Điều hướng và shell hiện có | Tenant, loại, role đang dùng | Nhiều membership, chưa có workspace, bị gỡ quyền |
+| Dashboard teacher | Bài chờ chấm, lịch, tiến độ lớp | Chỉ lớp được phân công; hành động tiếp theo | Chưa có lớp/bài; lớp cần xử lý; quyền read-only |
+| Học viên | XP, streak, lịch, flashcard, quiz, luyện đề/chữ | “Lớp của tôi” theo enrollment; tự học riêng | Chưa ghi danh, hết quyền nội dung, có kết quả cũ |
+| Thành viên | Luồng tài khoản/lớp có sẵn | Invite, role, enrollment, phân công | Pending/expired/duplicate/seat limit |
+| Khóa học | Course/Chapter/Lesson | Nguồn catalog/private, quyền dùng, revision | Draft/published/đã có bài nộp |
+| Bài tập | Giao/nộp/chấm gốc | Context lớp, attempt, deadline, lịch sử grade | Muộn, giao lại, chưa có bài, mất quyền khi lưu |
+| Billing | Màn hình mới | Gói, thời điểm hiệu lực, usage và lý do chặn | Trial, payment pending, past_due, vượt quota |
+| Website tenant | Trang giới thiệu và course preview | Draft/preview/publish; lead inbox có người phụ trách | Chưa publish, khóa chưa công khai, gửi lead lỗi/trùng |
+| Platform portal | Màn hình mới | Tenant health, hợp đồng, usage, support grants | Suspended, onboarding lỗi, audit support |
+
+Những điểm preview đang đơn giản hóa cần sửa khi làm vòng thiết kế tiếp:
+
+- Số học viên của Class đang là một con số demo riêng với danh sách members; cần suy ra từ Enrollment.
+- Chuyển portal hiện cho xem mọi vai trò; đó là chế độ demo, chưa minh họa đầy đủ quyền thật.
+- Tiến độ/XP/streak mẫu chưa phản ánh từng learner/enrollment.
+- Gói/giá JS khác overview và chưa có lifecycle billing.
+- Chấm bài mẫu chưa có toàn bộ quy trình deadline, attempt, giao lại và sửa điểm.
+- Không dùng “tạm khóa workspace” thay mọi trường hợp hết gói, lớp đóng hoặc membership suspended.
+
+## **27. Đo giá trị và chi phí để quyết định mở rộng**
+
+Các metric dưới đây là đề xuất định nghĩa, chưa có số đo baseline hay mục tiêu cam kết.
+
+| Chỉ số | Công thức/định nghĩa | Phân tích kèm theo |
+| --- | --- | --- |
+| Activation | Workspace có lớp + learner active + bài nộp đầu tiên trong N ngày / workspace tạo hợp lệ đủ cửa sổ quan sát | Tách Personal/Organization; chọn N trước pilot |
+| Teaching loop completion | Lớp có ít nhất một vòng giao–nộp–phản hồi hoàn tất / lớp có bài đến hạn trong kỳ | Không đánh đồng không có bài giao với thất bại nộp |
+| Feedback time | Median/p90 từ submittedAt đến phản hồi đầu tiên | Tách lần nộp lại, ngày nghỉ và loại bài |
+| On-time submission | Bài nộp đúng deadline hiệu lực / bài đến hạn được giao hợp lệ | Xác định denominator cho miễn/gia hạn/rút lớp |
+| Workspace retention | Cohort còn hoạt động dạy/học ở kỳ sau / cohort đủ thời gian quan sát | Tách seasonal nghỉ học và churn subscription |
+| Paid retention | Workspace trả phí tiếp tục hợp đồng / cohort hợp đồng đến hạn | Tách hủy, payment failed và downgrade |
+| Cost per active workspace | Chi phí trực tiếp phân bổ / workspace active | Không phân bổ chỉ theo số account nếu usage rất khác |
+
+Đề xuất event: workspace_created, invite_sent/accepted, learner_enrolled, assignment_published, submission_submitted, grade_published, plan_changed, invoice_paid, entitlement_changed, usage_reserved/consumed/released. Có tenant/scope, actor khi có, object, timestamp, correlation và idempotency key phù hợp; không đưa nội dung bài làm vào analytics event.
+
+Đơn vị kinh tế cần theo dõi: tiền SaaS thực nhận, chi phí AI theo tác vụ, TTS/STT/media processing, storage/egress, notifications, phí thanh toán và thời gian hỗ trợ. Biên đóng góp tiền mặt minh họa = tiền SaaS thực nhận trong kỳ − chi phí biến đổi trực tiếp; đây không phải lợi nhuận kế toán và chưa gồm mọi chi phí nhân sự/vận hành.
+
+Không đặt “AI không giới hạn” trước khi đo usage/cost theo cohort. Một tenant nhỏ có tác vụ media/AI lớn vẫn có thể tạo chi phí cao; cần giới hạn đồng thời và ngân sách sử dụng rõ ràng, không chỉ learner seats.
+
+## **28. Backlog triển khai và điều kiện nghiệm thu**
+
+### **28.1. Các lát cắt có đầu ra dùng được**
+
+| Ưu tiên | Lát cắt | Đầu ra có thể kiểm chứng | Phụ thuộc |
+| --- | --- | --- | --- |
+| P0 | Từ điển, ownership và quyết định policy | Data inventory và rule thống nhất | Chủ sản phẩm xác nhận nguồn học liệu/legacy |
+| P0 | Identity + membership + tenant scope | Cùng User có vai trò khác nhau ở A/B | Foundation, kiểm thử server isolation |
+| P0 | Course/Class/Enrollment | Tạo lớp, chọn nội dung, ghi danh đúng phạm vi | Membership và quyền tài nguyên |
+| P0 | Assignment → submission → grade | Học viên nhận/nộp và teacher phản hồi được | Enrollment, media, notification scope |
+| P0 | Entitlement + quota + vận hành subscription | Hạn mức rõ, đổi gói có lịch sử | Plan catalogue và chính sách hết hạn |
+| P1 | Organization nhỏ | Teacher thứ hai, phân công, chuyển giao lớp | Vòng dạy–học Personal ổn định |
+| P1 | Tuition cơ bản theo mô hình pilot | Khoản phải thu, thu tiền, phân bổ, điều chỉnh | Chốt đơn vị thu và người trả tiền |
+| P1 | Public website + lead inbox | Publish có quyền, lead có người xử lý | Branding, consent/contact policy cần chốt |
+| P2 | Chi nhánh, CRM nâng cao, payroll, custom roles/domain | Quy trình được xác nhận riêng | Nhu cầu thực và dữ liệu vận hành |
+
+Không gán tuần triển khai cố định trước khi ước lượng migration, test và nguồn lực. Hoàn tất giao diện không đồng nghĩa hoàn tất lát cắt production.
+
+### **28.2. Bộ tình huống nghiệm thu nghiệp vụ tối thiểu**/
+
+| ID | Given / When | Kết quả cần đạt |
+| --- | --- | --- |
+| AC-01 | User là Teacher A, Student B; chuyển sang B | Không còn thao tác chấm bài/quản trị ở B |
+| AC-02 | Student membership active, chưa có enrollment X | Không mở bài riêng hoặc nộp bài của X |
+| AC-03 | Teacher thuộc tenant nhưng không được giao lớp X | Không xem/chấm submission lớp X qua URL/API trực tiếp |
+| AC-04 | Submission Y gửi vào URL assignment X | Bị từ chối, không sửa điểm/notification/XP |
+| AC-05 | Invitation hết hạn hoặc bị thu hồi rồi accept | Không kích hoạt membership/enrollment |
+| AC-06 | Hai lời mời accept đồng thời, còn một seat | Một thành công; một nhận lý do và cách xử lý |
+| AC-07 | User đã có identity được mời tenant mới | Dùng identity hiện có sau xác minh, không tạo trùng |
+| AC-08 | Một learner học ba lớp cùng tenant | Seat tính một theo policy; enrollment tính ba |
+| AC-09 | Đóng lớp rồi mở lại khi active-class quota đầy | Giữ lịch sử; chặn mở lại có giải thích |
+| AC-10 | Personal chuyển Organization | Giữ tenant ID, lớp, bài và grade; gói không tự đổi |
+| AC-11 | Giáo viên bị gỡ khi có form chấm đang mở | Lưu bị từ chối; dữ liệu đã nhập không mất vô cớ |
+| AC-12 | Sửa điểm/retry cùng yêu cầu | Không cấp XP hoặc gửi thông báo trùng ngoài policy |
+| AC-13 | Học ở A hoặc tự học | Leaderboard B không tự tăng vì cùng user có lớp B đang mở |
+| AC-14 | Nội dung catalog ra revision mới | Attempt/grade cũ vẫn giải thích được theo revision đã dùng |
+| AC-15 | Hủy buổi hoặc học viên vắng | Không tự suy ra charge/refund khi chưa có billing decision |
+| AC-16 | Webhook lặp hoặc đảo thứ tự | Không ghi nhận thu hai lần; entitlement được đối soát đúng |
+| AC-17 | Subscription active nhưng còn invoice chưa trả | Công nợ và quyền được xử lý theo policy đã chọn |
+| AC-18 | Downgrade dưới usage | Dữ liệu còn nguyên; tạo mới bị chặn tại phần vượt |
+| AC-19 | Rời tenant A | User còn tự học và quyền tenant B; quyền A theo policy lưu kết quả |
+| AC-20 | Worker/file/export nhận ID tenant khác | Không đọc/ghi/cấp URL xuyên tenant |
+| AC-21 | Runtime tái sử dụng connection cho A rồi B | B không thấy context/dữ liệu A |
+| AC-22 | Owner cuối cùng rời workspace | Bắt buộc chuyển giao hoặc đóng theo quy trình |
+| AC-23 | Restore/export một tenant từ kho chung | Chỉ có tài nguyên đúng scope, không lẫn tenant khác |
+| AC-24 | V1 chạy cùng DB với tenant mới | V1 chỉ thấy/ghi phần legacy theo biên đã xác minh |
+
+Mỗi rule production cần test đúng lớp thực thi: UI cho khả năng hiểu/thao tác; API/service/database cho quyền và dữ liệu; integration cho payment/jobs/media. Không coi checklist được tick trong preview là bằng chứng đã triển khai.
+
+## **29. Sổ quyết định và điểm còn cần xác nhận**
+
+| Quyết định | Đề xuất hiện tại | Trạng thái |
+| --- | --- | --- |
+| Tên sản phẩm | LinguaCraft; FunChinese là codebase/learning experience kế thừa | Theo yêu cầu đặt tên trước đó; UI sản phẩm vẫn cải tiến từ FunChinese |
+| Backend MVP | Next.js API + Prisma/PostgreSQL hiện có | Có bằng chứng stack; không tự chuyển NestJS |
+| Khách hàng đầu tiên | Giáo viên độc lập, tiếp theo trung tâm nhỏ | Giả thuyết theo overview, cần chủ sản phẩm chốt |
+| Personal vs tự học | Personal là workspace giáo viên; tự học là scope riêng | Nguyên tắc đã có trong yêu cầu |
+| Owner | Một primary owner MVP, chuyển giao có kiểm soát | Đề xuất |
+| Role | Mặc định Owner/Admin/Teacher/Student; Accountant khi tuition cần | Đề xuất; custom role sau |
+| Multi-role | Mô hình có thể hỗ trợ; UI tránh xung đột học/chấm cùng lớp | Cần định nghĩa policy khi triển khai |
+| Quota | Learner/teacher duy nhất, active classes, storage, AI usage | Đề xuất; cần chốt pending seat/carry-over |
+| Giá/gói | Catalogue versioned; số hiện tại là demo | Chưa xác thực giá hoặc biên lợi nhuận |
+| Tuition MVP | Tracking thủ công một mô hình trước | Cần xác nhận nhu cầu pilot |
+| Học liệu legacy | Phân loại ownership/license trước chia sẻ | Cần chủ sở hữu xác nhận |
+| Kết quả khi hết quyền | Tách thành tích khỏi quyền nội dung | Cần chốt quyền xem/export và retention |
+| Trial/grace/cancellation | Chính sách có ngày hiệu lực, không xóa dữ liệu khi trễ phí | Chưa chốt thời hạn cụ thể |
+| AI final score | Teacher duyệt phần cần đánh giá | Đề xuất; auto-grade cần policy riêng |
+| Migration/topology | Expand-first, bảo toàn tự học và cách ly V1 | Cần xác nhận môi trường trước rollout |
+
+Các phần ghi “cần chốt” không ngăn việc tạo UI trạng thái minh họa, nhưng phải gắn nhãn giả định. Không biến số demo hoặc quyết định của nhà cung cấp tham khảo thành cam kết của LinguaCraft.
+
+## **30. Nguồn chính thức và cách áp dụng nghiên cứu**
+
+Các nguồn dưới đây được mở và kiểm tra ngày 30/11/2026. Chúng hỗ trợ các nguyên tắc tham khảo; bảng chính sách, backlog và acceptance criteria của LinguaCraft là phân tích/đề xuất của dự án. Không suy ra đã tích hợp, được chứng nhận tương thích, hoặc phải chọn cùng nhà cung cấp.
+
+- **[S1] 1EdTech — OneRoster v1.1, Class/Course/Enrollment:** https://www.imsglobal.org/oneroster-v11-final-specification — tham khảo mô hình phân biệt chương trình học, lớp tổ chức và người tham gia; dùng bản này để đối chiếu khái niệm, không cam kết OneRoster compliance hoặc đây là phiên bản mới nhất.
+- **[S2] Moodle Developer Resources — Enrolment plugins:** https://moodledev.io/docs/6.0/apis/plugintypes/enrol — tham khảo sự độc lập giữa ghi danh và gán role/context.
+- **[S3] AWS — Tenant isolation, SaaS Architecture Fundamentals:** https://docs.aws.amazon.com/whitepapers/latest/saas-architecture-fundamentals/tenant-isolation.html — căn cứ để tách tenant isolation khỏi authentication/authorization chung.
+- **[S4] TutorCruncher — Lesson Cancellation Configuration:** https://help.tutorcruncher.com/en/articles/14183040-lesson-cancellation-configuration — tham khảo ngoại lệ hủy buổi vẫn tính phí; không sao chép chính sách tính phí của nhà cung cấp thành mặc định LinguaCraft.
+- **[S5] MoodleDocs — Course completion:** https://docs.moodle.org/503/en/Course_completion — tham khảo khác biệt giữa completion reporting và access restriction.
+- **[S6] Thinkific — Certificates:** https://support.thinkific.com/hc/en-us/articles/360040594393-Thinkific-Certificates — ví dụ quyền xem thành tích đã cấp có thể tồn tại sau khi quyền học hết hạn.
+- **[S7] Stripe — Entitlements:** https://docs.stripe.com/billing/entitlements?dashboard-or-api=api — tham khảo ánh xạ tính năng và quyền lợi sản phẩm.
+- **[S8] Microsoft Azure Architecture Center — Tenant life cycle:** https://learn.microsoft.com/en-us/azure/architecture/guide/multitenant/considerations/tenant-life-cycle — tham khảo onboarding, deactivation/reactivation và offboarding/retention.
+- **[S9] Stripe — How subscriptions work:** https://docs.stripe.com/billing/subscriptions/overview — tham khảo subscription/invoice lifecycle và các khác biệt trạng thái cần đối soát.
+- **[S10] Stripe — Webhooks:** https://docs.stripe.com/webhooks — tham khảo xử lý event trùng, không theo thứ tự và xác thực webhook.
+- **[S11] OWASP — Multi-Tenant Security Cheat Sheet:** https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html — tham khảo tenant context, quyền trên tài nguyên, pooling và các đường truy cập nền.
+- **[S12] PostgreSQL — Row Security Policies:** https://www.postgresql.org/docs/current/ddl-rowsecurity.html — tham khảo hành vi RLS/bypass; phải đối chiếu lại với phiên bản PostgreSQL của môi trường triển khai.
+
+Nguồn nội bộ đã đối chiếu: `prisma/schema.prisma`, `src/auth.ts`, `src/lib/xp.ts`, `src/app/api/admin/classes/route.ts`, endpoint grade nêu ở phần 16, `docs/features/classes.md`, `docs/features/courses-lessons.md`, `docs/features/assignments.md`, `docs/SAAS_PLAN.md`, `docs/SAAS_MVP_PLAN.md`, và `ui_ux/business/ANALYSIS.md`.
+
+Lần cập nhật này mở rộng đặc tả để tiếp tục thiết kế/triển khai. Chưa thay đổi schema, endpoint, quy tắc thu tiền hay chính sách lưu dữ liệu của ứng dụng đang chạy.

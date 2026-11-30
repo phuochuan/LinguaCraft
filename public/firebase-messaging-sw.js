@@ -13,10 +13,10 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 messaging.onBackgroundMessage((payload) => {
-  const title = payload.notification?.title || "FunChinese";
+  const title = payload.notification?.title || "LinguaCraft";
   self.registration.showNotification(title, {
     body: payload.notification?.body || "Bạn có thông báo mới.",
-    icon: "/favicon.ico",
+    icon: "/linguacraft-mark.svg",
     data: { link: payload.data?.link || "/home/student" },
   });
 });

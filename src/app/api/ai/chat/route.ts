@@ -65,9 +65,9 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     if (error instanceof AIChatUnavailableError) {
-      return NextResponse.json({ error: "FunChinese AI tạm thời chưa sẵn sàng. Vui lòng thử lại sau." }, { status: 503 });
+      return NextResponse.json({ error: "LinguaCraft AI tạm thời chưa sẵn sàng. Vui lòng thử lại sau." }, { status: 503 });
     }
-    console.error("[FunChinese AI] Unexpected chat error", error instanceof Error ? error.name : "unknown");
+    console.error("[LinguaCraft AI] Unexpected chat error", error instanceof Error ? error.name : "unknown");
     return NextResponse.json({ error: "Không thể trả lời lúc này." }, { status: 500 });
   }
 }

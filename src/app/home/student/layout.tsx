@@ -67,10 +67,10 @@ function Sidebar({ open, onClose, onFeedbackOpen }: {
         {/* Logo */}
         <div className="px-5 py-5 border-b border-outline-variant/10 flex items-center justify-between">
           <Link href="/home/student" className="flex items-center gap-2.5">
-            <Image src="/funchinese-logo.png" alt="funchinese" width={36} height={36} className="object-contain" />
+            <Image src="/linguacraft-mark.svg" alt="LinguaCraft" width={36} height={36} className="object-contain" />
             <div>
-              <p className="font-extrabold text-sm text-on-surface leading-none">funchinese</p>
-              <p className="text-xs text-on-surface-variant mt-0.5">Học tiếng Trung</p>
+              <p className="font-extrabold text-sm text-on-surface leading-none">LinguaCraft</p>
+              <p className="text-xs text-on-surface-variant mt-0.5">Không gian học tập</p>
             </div>
           </Link>
           <button onClick={onClose}
@@ -101,6 +101,8 @@ function Sidebar({ open, onClose, onFeedbackOpen }: {
             Kho từ vựng
           </Link> */}
         </nav>
+
+          <Link href="/centres" onClick={onClose} className="mx-3 mb-3 flex items-center gap-3 rounded-xl border border-outline-variant/20 px-3 py-2.5 text-sm font-semibold text-on-surface-variant hover:bg-surface-container"><span aria-hidden="true" className="material-symbols-outlined text-xl">corporate_fare</span>Centre của tôi</Link>
 
         {/* Premium upsell */}
         {/* <div className="mx-3 mb-3 p-4 bg-primary-container rounded-2xl">
@@ -204,7 +206,7 @@ function FeedbackModal({ open, onClose }: { open: boolean; onClose: () => void }
           </div>
           <div className="min-w-0 flex-1">
             <h2 id="feedback-title" className="font-bold text-on-surface">Góp ý & ý tưởng</h2>
-            <p className="mt-0.5 text-xs text-on-surface-variant">Chia sẻ với chúng mình điều bạn muốn FunChinese cải thiện hoặc phát triển thêm nhé.</p>
+            <p className="mt-0.5 text-xs text-on-surface-variant">Chia sẻ với chúng mình điều bạn muốn LinguaCraft cải thiện hoặc phát triển thêm nhé.</p>
           </div>
           <button type="button" aria-label="Đóng" onClick={closeAndReset} disabled={submitting}
             className="flex h-9 w-9 items-center justify-center rounded-xl text-on-surface-variant hover:bg-surface-container disabled:opacity-50">
@@ -329,8 +331,8 @@ function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
 
   useEffect(() => {
     const handleNotificationsChanged = () => refetch();
-    window.addEventListener("funchinese:notifications-changed", handleNotificationsChanged);
-    return () => window.removeEventListener("funchinese:notifications-changed", handleNotificationsChanged);
+    window.addEventListener("linguacraft:notifications-changed", handleNotificationsChanged);
+    return () => window.removeEventListener("linguacraft:notifications-changed", handleNotificationsChanged);
   }, [refetch]);
 
   useEffect(() => {

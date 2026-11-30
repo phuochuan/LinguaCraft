@@ -2,17 +2,16 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "FunChinese - Học tiếng Trung",
-    short_name: "FunChinese",
-    description: "Học tiếng Trung và luyện thi HSK mỗi ngày.",
-    start_url: "/home/student",
+    name: "LinguaCraft - Học và dạy ngoại ngữ",
+    short_name: "LinguaCraft",
+    description: "Không gian học tập và giảng dạy ngoại ngữ.",
+    start_url: "/",
     scope: "/",
     display: "standalone",
     background_color: "#ffffff",
-    theme_color: "#6750a4",
+    theme_color: "#7c0000",
     icons: [
-      { src: "/favicon-192x192.png", sizes: "192x192", type: "image/png" },
-      { src: "/favicon-512x512.png", sizes: "512x512", type: "image/png" },
+      { src: "/linguacraft-mark.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
     ],
   };
 }

@@ -14,18 +14,16 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Funchinese - Học mà vui, vui mà học",
+  title: "LinguaCraft - Nền tảng giảng dạy đa ngôn ngữ",
   description:
-    "Nền tảng học tiếng Trung hiện đại nhất dành riêng cho người Việt. Tận dụng ưu thế Hán Việt để làm chủ 5000+ từ vựng.",
-  keywords: ["học tiếng Trung", "HSK", "Hán Việt", "tiếng Trung cho người Việt"],
+    "Không gian quản lý trung tâm ngoại ngữ, giáo viên độc lập và học viên trên cùng một nền tảng.",
+  keywords: ["LinguaCraft", "trung tâm ngoại ngữ", "quản lý lớp học", "học ngoại ngữ"],
   icons: {
-    icon:    [{ url: "/favicon.ico",  sizes: "any"  }],
-    apple:   [{ url: "/favicon-192x192.png"           }],
-    other:   [{ url: "/favicon-512x512.png", sizes: "512x512" }],
+    icon: [{ url: "/linguacraft-mark.svg", type: "image/svg+xml" }],
   },
   appleWebApp: {
     capable: true,
-    title: "FunChinese",
+    title: "LinguaCraft",
     statusBarStyle: "default",
   },
 };

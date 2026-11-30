@@ -157,7 +157,7 @@ function AccountFormModal({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full rounded-xl border border-outline-variant/30 px-4 py-3 text-sm outline-none transition-colors focus:border-primary"
-            placeholder="student@funchinese.vn"
+            placeholder="email@example.com"
           />
         </div>
 

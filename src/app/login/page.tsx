@@ -17,11 +17,16 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
 
+    const requestedUrl = new URLSearchParams(window.location.search).get("callbackUrl");
+    const callbackUrl = requestedUrl?.startsWith("/") && !requestedUrl.startsWith("//") && !requestedUrl.includes("\\")
+      ? requestedUrl
+      : "/";
+
     const result = await signIn("credentials", {
       email,
       password,
       redirect: false,
-      callbackUrl: "/",
+      callbackUrl,
     });
 
     setLoading(false);
@@ -31,7 +36,7 @@ export default function LoginPage() {
       return;
     }
 
-    window.location.href = result?.url ?? "/";
+    window.location.href = result?.url ?? callbackUrl;
   };
 
   return (
@@ -40,11 +45,11 @@ export default function LoginPage() {
         <div className="text-center mb-8">
           <Link href="/" className="inline-block">
             <span className="text-3xl font-extrabold tracking-tight text-primary">
-              fun<span className="text-secondary">chinese</span>
+              Lingua<span className="text-secondary">Craft</span>
             </span>
           </Link>
           <p className="mt-2 text-sm text-on-surface-variant">
-            Học tiếng Trung - dành riêng cho người Việt
+            Không gian học tập và giảng dạy đa ngôn ngữ
           </p>
         </div>
 
@@ -53,7 +58,7 @@ export default function LoginPage() {
             Đăng nhập
           </h1>
           <p className="text-sm text-on-surface-variant mb-8">
-            Tiếp tục lộ trình học tiếng Trung của bạn.
+            Tiếp tục học tập hoặc quản lý centre của bạn.
           </p>
 
           <form onSubmit={handleLogin} className="space-y-4">
@@ -73,7 +78,7 @@ export default function LoginPage() {
                 onChange={(event) => setEmail(event.target.value)}
                 autoComplete="email"
                 className="w-full rounded-xl border border-outline-variant/30 px-4 py-3 text-sm outline-none transition-colors focus:border-primary"
-                placeholder="student@funchinese.vn"
+                placeholder="email@example.com"
                 required
               />
             </div>

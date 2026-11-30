@@ -85,9 +85,9 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
         {/* Logo */}
         <div className="px-5 py-5 border-b border-white/10 flex items-center justify-between">
           <Link href="/admin" className="flex items-center gap-2.5">
-            <Image src="/funchinese-logo.png" alt="funchinese" width={32} height={32} className="object-contain" />
+            <Image src="/linguacraft-mark.svg" alt="LinguaCraft" width={32} height={32} className="object-contain" />
             <div>
-              <p className="font-extrabold text-white leading-none">funchinese</p>
+              <p className="font-extrabold text-white leading-none">LinguaCraft</p>
               <p className="text-xs text-white/50 mt-0.5 uppercase tracking-wider">Hệ thống quản lý</p>
             </div>
           </Link>
@@ -121,6 +121,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
 
         {/* Footer */}
         <div className="border-t border-white/10 px-3 py-3 space-y-0.5">
+          <Link href="/centres" onClick={onClose} className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-white/75 hover:bg-white/10 hover:text-white"><span aria-hidden="true" className="material-symbols-outlined text-lg">corporate_fare</span>Centre của tôi</Link>
           <Link href="/admin/settings" onClick={onClose}
             className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-white/60 hover:bg-white/10 hover:text-white transition-all">
             <span className="material-symbols-outlined" style={{ fontSize: 18 }}>settings</span>
@@ -152,6 +153,8 @@ function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
             className="bg-transparent text-sm text-on-surface placeholder:text-on-surface-variant/60 outline-none flex-1 min-w-0 w-0" />
         </div>
       </div>
+
+      <span className="hidden rounded-full bg-surface-container px-3 py-1 text-xs font-semibold text-on-surface-variant xl:inline">Học liệu tiếng Trung hiện có</span>
 
       <div className="ml-auto flex items-center gap-3">
         <Link href="/admin/assignments"

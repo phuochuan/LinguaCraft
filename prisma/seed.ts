@@ -5,15 +5,15 @@ const prisma = new PrismaClient();
 
 async function main() {
   console.log("🌱 Seeding database...");
-  const teacherPasswordHash = await bcrypt.hash("FunChinese@2026", 12);
-  const studentPasswordHash = await bcrypt.hash("FunChinese@2026", 12);
+  const teacherPasswordHash = await bcrypt.hash("LinguaCraft@2026", 12);
+  const studentPasswordHash = await bcrypt.hash("LinguaCraft@2026", 12);
 
   // 1. Teacher
   const teacher = await prisma.user.upsert({
-    where: { email: "teacher@funchinese.vn" },
+    where: { email: "teacher@linguacraft.local" },
     update: {},
     create: {
-      email:      "teacher@funchinese.vn",
+      email:      "teacher@linguacraft.local",
       name:       "Cô Tiên",
       role:       "teacher",
       xp:         9999,
@@ -24,10 +24,10 @@ async function main() {
 
   // 2. Student
   const student = await prisma.user.upsert({
-    where: { email: "student@funchinese.vn" },
+    where: { email: "student@linguacraft.local" },
     update: {},
     create: {
-      email:      "student@funchinese.vn",
+      email:      "student@linguacraft.local",
       name:       "Minh Hạnh",
       role:       "student",
       xp:         1240,
@@ -209,7 +209,7 @@ async function main() {
   console.log("✅ Seed done!");
   console.log(`   Teacher: ${teacher.email}`);
   console.log(`   Student: ${student.email}`);
-  console.log("   Default password for seeded users: FunChinese@2026");
+  console.log("   Default password for seeded users: LinguaCraft@2026");
   console.log(`   Class:   ${cls.name} (code: ${cls.joinCode})`);
 }
 

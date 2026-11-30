@@ -348,7 +348,7 @@ export default function StudentSubmitPage({ params }: { params: Promise<{ assign
 
         {/* Footer */}
         <p className="text-center text-xs text-on-surface-variant py-4">
-          © 2026 FunChinese – Learn Chinese the fun way.
+          © 2026 LinguaCraft – Learn Chinese the fun way.
         </p>
       </div>
     </div>

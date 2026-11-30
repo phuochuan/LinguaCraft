@@ -275,7 +275,7 @@ function DailyStudyReminder() {
           </div>
           <div>
             <h2 className="font-bold text-on-surface">Nhắc lịch tự học hằng ngày</h2>
-            <p className="mt-0.5 text-sm text-on-surface-variant">Chọn giờ để FunChinese nhắc bạn học trên điện thoại.</p>
+            <p className="mt-0.5 text-sm text-on-surface-variant">Chọn giờ để LinguaCraft nhắc bạn học trên điện thoại.</p>
           </div>
         </div>
 

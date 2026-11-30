@@ -18,8 +18,8 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "Dữ liệu không hợp lệ" }, { status: 400 });
   }
   const slogan = form.get("slogan");
-  if (typeof slogan !== "string" || !slogan.trim() || slogan.trim().length > 300 || !/\p{Script=Han}/u.test(slogan)) {
-    return NextResponse.json({ error: "Nhập slogan tiếng Trung từ 1 đến 300 ký tự" }, { status: 400 });
+  if (typeof slogan !== "string" || !slogan.trim() || slogan.trim().length > 300) {
+    return NextResponse.json({ error: "Nhập câu chào từ 1 đến 300 ký tự" }, { status: 400 });
   }
   const image = form.get("image");
   const extensions: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
@@ -27,8 +27,7 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "Chọn ảnh PNG, JPG, WebP hoặc GIF tối đa 5 MB" }, { status: 400 });
   }
   try {
-    const audioKey = await generateZhAudio(slogan.trim(), "sentences");
-    if (!audioKey) return NextResponse.json({ error: "Không tạo được giọng đọc tiếng Trung. Vui lòng thử lại." }, { status: 502 });
+    const audioKey = /\p{Script=Han}/u.test(slogan) ? await generateZhAudio(slogan.trim(), "sentences") : null;
     let imageKey: string | null | undefined = form.get("resetImage") === "true" ? null : undefined;
     if (image instanceof File) {
       imageKey = await s3Service.uploadUnique({

@@ -278,7 +278,7 @@ export async function processImportExamJob(job: ExamJob): Promise<"COMPLETED" | 
   const audioAsset = assets.find((asset) => asset.id === input.audioAssetId && asset.kind === "SOURCE_AUDIO");
   if (!pdfAsset || !audioAsset) throw new Error("MISSING_SOURCE: PDF hoặc audio source không tồn tại");
 
-  const directory = await mkdtemp(path.join(tmpdir(), `funchinese-exam-${job.id}-`));
+  const directory = await mkdtemp(path.join(tmpdir(), `linguacraft-exam-${job.id}-`));
   const pdfPath = path.join(directory, "source.pdf");
   const audioExtension = path.extname(audioAsset.originalFilename ?? "") || ".mp3";
   const audioPath = path.join(directory, `source${audioExtension}`);
@@ -495,7 +495,7 @@ export async function processGenerateAudioJob(job: ExamJob): Promise<"SUCCEEDED"
   if (cues.length === 0) throw new Error("INVALID_AUDIO_CUES: Không có audio boundary đã verify");
 
   await prisma.examRevision.update({ where: { id: revision.id }, data: { status: "GENERATING_AUDIO" } });
-  const directory = await mkdtemp(path.join(tmpdir(), `funchinese-clips-${job.id}-`));
+  const directory = await mkdtemp(path.join(tmpdir(), `linguacraft-clips-${job.id}-`));
   const sourcePaths = new Map<string, string>();
   let failed = 0;
   try {
