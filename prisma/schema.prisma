@@ -277,6 +277,8 @@ model TenantMembership {
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  authoredAssignments TenantAssignment[] @relation("TenantAssignmentAuthor")
+  gradeRevisions TenantGradeRevision[] @relation("TenantGradeActor")
   teachingClasses TenantClass[] @relation("TenantClassTeacher")
   enrollments TenantEnrollment[] @relation("TenantEnrollmentStudent")
 
@@ -337,6 +339,7 @@ model TenantCourseRevision {
   course       TenantCourse @relation(fields: [tenantId, courseId], references: [tenantId, id], onDelete: Restrict)
   publishedBy  User         @relation("TenantCoursePublisher", fields: [publishedById], references: [id], onDelete: Restrict)
   classes      TenantClass[]
+  assignments  TenantAssignment[]
 
   @@unique([tenantId, courseId, version])
   @@unique([tenantId, courseId, id])
@@ -403,8 +406,10 @@ model TenantClass {
   courseRevision TenantCourseRevision? @relation(fields: [tenantId, courseId, courseRevisionId], references: [tenantId, courseId, id], onDelete: Restrict)
   teacher     TenantMembership @relation("TenantClassTeacher", fields: [tenantId, teacherMembershipId], references: [tenantId, id], onDelete: Restrict)
   enrollments TenantEnrollment[]
+  assignments TenantAssignment[]
 
   @@unique([tenantId, id])
+  @@unique([tenantId, id, courseId, courseRevisionId])
   @@index([tenantId, status])
   @@index([tenantId, teacherMembershipId])
   @@map("tenant_classes")
@@ -432,11 +437,87 @@ model TenantEnrollment {
   tenant  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   class   TenantClass      @relation(fields: [tenantId, classId], references: [tenantId, id], onDelete: Restrict)
   student TenantMembership @relation("TenantEnrollmentStudent", fields: [tenantId, studentMembershipId], references: [tenantId, id], onDelete: Restrict)
+  submissions TenantSubmission[]
 
+  @@unique([tenantId, classId, id])
   @@index([tenantId, classId, status])
   @@index([tenantId, studentMembershipId, status])
   @@index([transferredFromId])
   @@map("tenant_enrollments")
+}
+
+model TenantAssignment {
+  id                    String   @id @default(cuid())
+  tenantId              String
+  classId               String
+  courseId              String
+  courseRevisionId      String
+  createdByMembershipId String
+  title                 String
+  instructions          String
+  dueAt                 DateTime
+  allowLate             Boolean  @default(false)
+  maxAttempts           Int      @default(1)
+  publishedAt           DateTime @default(now())
+  createdAt             DateTime @default(now())
+
+  class       TenantClass          @relation(fields: [tenantId, classId, courseId, courseRevisionId], references: [tenantId, id, courseId, courseRevisionId], onDelete: Restrict)
+  revision    TenantCourseRevision @relation(fields: [tenantId, courseId, courseRevisionId], references: [tenantId, courseId, id], onDelete: Restrict)
+  author      TenantMembership     @relation("TenantAssignmentAuthor", fields: [tenantId, createdByMembershipId], references: [tenantId, id], onDelete: Restrict)
+  submissions TenantSubmission[]
+
+  @@unique([tenantId, classId, id])
+  @@index([tenantId, classId, dueAt])
+  @@map("tenant_assignments")
+}
+
+enum TenantSubmissionStatus {
+  SUBMITTED
+  GRADED
+}
+
+model TenantSubmission {
+  id           String                 @id @default(cuid())
+  tenantId     String
+  classId      String
+  assignmentId String
+  enrollmentId String
+  attempt      Int
+  status       TenantSubmissionStatus @default(SUBMITTED)
+  textContent  String
+  isLate       Boolean                @default(false)
+  submittedAt  DateTime               @default(now())
+
+  assignment     TenantAssignment      @relation(fields: [tenantId, classId, assignmentId], references: [tenantId, classId, id], onDelete: Restrict)
+  enrollment     TenantEnrollment      @relation(fields: [tenantId, classId, enrollmentId], references: [tenantId, classId, id], onDelete: Restrict)
+  gradeRevisions TenantGradeRevision[]
+
+  @@unique([tenantId, assignmentId, enrollmentId, attempt])
+  @@unique([tenantId, assignmentId, id])
+  @@index([tenantId, classId, status])
+  @@map("tenant_submissions")
+}
+
+model TenantGradeRevision {
+  id                   String   @id @default(cuid())
+  tenantId             String
+  assignmentId         String
+  submissionId         String
+  gradedByMembershipId String
+  revision             Int
+  score                Decimal  @db.Decimal(4, 2)
+  passed               Boolean
+  feedback             String?
+  reason               String?
+  reassign             Boolean  @default(false)
+  createdAt            DateTime @default(now())
+
+  submission TenantSubmission @relation(fields: [tenantId, assignmentId, submissionId], references: [tenantId, assignmentId, id], onDelete: Restrict)
+  grader     TenantMembership @relation("TenantGradeActor", fields: [tenantId, gradedByMembershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, submissionId, revision])
+  @@index([tenantId, assignmentId, createdAt])
+  @@map("tenant_grade_revisions")
 }
 
 model TenantPublicSite {

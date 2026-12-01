@@ -1187,6 +1187,10 @@ Tái sử dụng Assignment, AssignmentAssignee, Submission và Grade đang có.
 
 Trước khi chấm phải xác minh submission thuộc assignment trong URL, lớp cùng tenant, học viên hợp lệ và teacher được phân công. Không chỉ kiểm tra `submissionId` tồn tại.
 
+**Contract MVP cho luồng tenant (01/12/2026):** Bài tập `CLASS` gắn đúng một lớp đang mở và revision khóa học lớp đang dùng. Owner/Admin Organization quản lý bài trong centre; Teacher chỉ thao tác lớp được phân công; Owner Personal là người quản trị và dạy duy nhất. Student cần enrollment `ACTIVE` của chính mình để đọc/nộp. Bài đã công bố áp dụng cho enrollment active của lớp, kể cả người vào sau, theo deadline và `allowLate` của bài. Nộp muộn được ghi dấu, không tự trừ điểm khi chưa có policy. Mỗi lần nộp là attempt riêng, tối đa `maxAttempts`; giao lại phải có quyết định của người chấm. Grade và các lần sửa là lịch sử có actor, thời gian, lý do, không xóa/chèn đè bản trước. Điểm 0–10, đạt/không đạt do người chấm chọn; điểm AI/tự động là tín hiệu riêng. Mỗi lần đọc/ghi phải xác minh tenant, lớp, enrollment, assignment và attempt cùng scope, kể cả khi ID ở URL hợp lệ. Các bảng legacy được giữ cho đến khi map ownership và migration có kiểm chứng.
+
+Trong lát cắt tenant đầu tiên, tiến độ có thể tính từ enrollment, revision bài học, attempt và grade hiện hành; không suy ra chứng chỉ hay năng lực từ số bài đã mở. **Không gọi `addXP` legacy từ luồng tenant**: hàm này cộng `User.xp` và XP cho mọi `ClassMember` legacy đang mở của user, không có tenant context. XP/leaderboard theo centre chỉ bật khi có event ledger theo scope, khóa chống trùng và adjustment cho sửa điểm. Giá trị `xpReward` cũ không phải cam kết trao XP ở luồng tenant mới.
+
 ### **20.4. Hoàn thành, đạt chuẩn và chứng nhận**
 
 Moodle phân biệt báo cáo course completion với điều kiện hạn chế truy cập. Vì vậy đề xuất tách “đã xem/đã làm”, “đạt yêu cầu” và “được mở bài tiếp theo” thành các quyết định có thể giải thích. [S5]

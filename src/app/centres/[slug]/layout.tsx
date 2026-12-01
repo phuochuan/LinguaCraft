@@ -12,6 +12,7 @@ export default async function CentreLayout({ children, params }: { children: Rea
     { href: `${base}/members`, icon: "groups", label: "Thành viên", show: hasTenantPermission(scope.membership.role, "members.manage") },
     { href: `${base}/courses`, icon: "menu_book", label: "Khóa học", show: hasTenantPermission(scope.membership.role, "courses.manage") },
     { href: `${base}/classes`, icon: "school", label: "Lớp học", show: scope.membership.role !== "ACCOUNTANT" },
+    { href: `${base}/assignments`, icon: "assignment", label: "Bài tập", show: scope.membership.role !== "ACCOUNTANT" },
     { href: `${base}/learn`, icon: "auto_stories", label: "Học tập", show: scope.membership.role === "STUDENT" },
     { href: `${base}/website`, icon: "language", label: "Website & blog", show: hasTenantPermission(scope.membership.role, "website.manage") },
   ];
