@@ -10,7 +10,6 @@ export async function GET() {
   const email = user.email.trim().toLowerCase();
   const memberships = await prisma.tenantMembership.findMany({
     where: {
-      role: "OWNER",
       OR: [
         { userId: user.id, status: "ACTIVE" },
         { inviteEmail: email, status: "INVITED", OR: [{ userId: null }, { userId: user.id }] },
@@ -18,7 +17,7 @@ export async function GET() {
     },
     orderBy: { createdAt: "desc" },
     select: {
-      id: true, status: true,
+      id: true, status: true, role: true, expiresAt: true,
       tenant: { select: {
         id: true, name: true, slug: true, type: true, plan: true,
         status: true, billingStatus: true, teachingLanguages: true,

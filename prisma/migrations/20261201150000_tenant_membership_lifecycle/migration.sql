@@ -1,0 +1,3 @@
+ALTER TYPE "TenantMemberStatus" ADD VALUE IF NOT EXISTS 'EXPIRED';
+ALTER TYPE "TenantMemberStatus" ADD VALUE IF NOT EXISTS 'REVOKED';
+ALTER TABLE "tenant_memberships" ADD COLUMN "expiresAt" TIMESTAMP(3);

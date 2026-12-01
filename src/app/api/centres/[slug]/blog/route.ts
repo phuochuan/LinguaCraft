@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { ownerTenantBySlug } from "@/lib/tenant-access";
+import { tenantAccessBySlug } from "@/lib/tenant-access";
 
 const noStore = { "Cache-Control": "private, no-store" };
 export const createBlogSchema = z.object({
@@ -15,7 +15,7 @@ type Context = { params: Promise<{ slug: string }> };
 
 export async function GET(_request: Request, { params }: Context) {
   const { slug } = await params;
-  const scope = await ownerTenantBySlug(slug);
+  const scope = await tenantAccessBySlug(slug, "website.manage");
   if (!scope) return NextResponse.json({ error: "Không tìm thấy centre hoặc bạn không có quyền" }, { status: 404 });
   const posts = await prisma.tenantBlogPost.findMany({
     where: { tenantId: scope.tenant.id }, orderBy: { updatedAt: "desc" },
@@ -26,7 +26,7 @@ export async function GET(_request: Request, { params }: Context) {
 
 export async function POST(request: Request, { params }: Context) {
   const { slug } = await params;
-  const scope = await ownerTenantBySlug(slug);
+  const scope = await tenantAccessBySlug(slug, "website.manage", { write: true });
   if (!scope) return NextResponse.json({ error: "Không tìm thấy centre hoặc bạn không có quyền" }, { status: 404 });
   if (scope.tenant.status !== "ACTIVE" || ["RESTRICTED", "CANCELED"].includes(scope.tenant.billingStatus)) {
     return NextResponse.json({ error: "Centre đang tạm dừng chỉnh sửa blog" }, { status: 403 });

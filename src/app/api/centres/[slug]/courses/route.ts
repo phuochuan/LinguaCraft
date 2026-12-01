@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { ownerTenantBySlug } from "@/lib/tenant-access";
+import { tenantAccessBySlug } from "@/lib/tenant-access";
 import { TEACHING_LANGUAGE_CODES } from "@/lib/teaching-languages";
 
 const noStore = { "Cache-Control": "private, no-store" };
@@ -16,19 +16,19 @@ type Context = { params: Promise<{ slug: string }> };
 
 export async function GET(_request: Request, { params }: Context) {
   const { slug } = await params;
-  const scope = await ownerTenantBySlug(slug);
+  const scope = await tenantAccessBySlug(slug, "courses.manage");
   if (!scope) return NextResponse.json({ error: "Centre không tồn tại hoặc bạn không có quyền" }, { status: 404 });
   const courses = await prisma.tenantCourse.findMany({
     where: { tenantId: scope.tenant.id },
     orderBy: { createdAt: "desc" },
-    select: { id: true, title: true, description: true, languageCode: true, levelLabel: true, createdAt: true },
+    select: { id: true, title: true, description: true, languageCode: true, levelLabel: true, publishedRevisionId: true, createdAt: true },
   });
   return NextResponse.json({ courses }, { headers: noStore });
 }
 
 export async function POST(request: Request, { params }: Context) {
   const { slug } = await params;
-  const scope = await ownerTenantBySlug(slug);
+  const scope = await tenantAccessBySlug(slug, "courses.manage", { write: true });
   if (!scope) return NextResponse.json({ error: "Centre không tồn tại hoặc bạn không có quyền" }, { status: 404 });
   if (scope.tenant.status !== "ACTIVE" || ["RESTRICTED", "CANCELED"].includes(scope.tenant.billingStatus)) {
     return NextResponse.json({ error: "Centre đang tạm dừng tạo nội dung mới" }, { status: 403 });
@@ -40,7 +40,7 @@ export async function POST(request: Request, { params }: Context) {
   }
   const course = await prisma.tenantCourse.create({
     data: { tenantId: scope.tenant.id, ...parsed.data },
-    select: { id: true, title: true, description: true, languageCode: true, levelLabel: true, createdAt: true },
+    select: { id: true, title: true, description: true, languageCode: true, levelLabel: true, publishedRevisionId: true, createdAt: true },
   });
   return NextResponse.json({ course }, { status: 201, headers: noStore });
 }

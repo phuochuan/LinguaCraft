@@ -821,7 +821,7 @@ window.createLinguaBusiness = function (ctx) {
         header("Website chưa công khai", e(tenant().name)) +
         `<section class="panel empty">${icon("globe")}<h2 class="section-space">Trang giới thiệu đang được chuẩn bị</h2><p>Chủ workspace có thể chỉnh thương hiệu và xuất bản trang trong cổng quản lý.</p></section>`
       );
-    return `<section class="public-hero"><span class="eyebrow">${e(tenant().name)}</span><h1>Tiếng Trung mở lối.<br>Tự tin bước xa.</h1><p>${e(tenant().tagline)}</p>${btn("Đăng ký tư vấn demo", "consult")}</section><div class="cards">${tenant()
+    return `<section class="public-hero"><span class="eyebrow">${e(tenant().name)}</span><h1>Học ngôn ngữ theo cách của bạn.<br>Tự tin bước xa.</h1><p>${e(tenant().tagline)}</p>${btn("Đăng ký tư vấn demo", "consult")}</section><div class="cards">${tenant()
       .courses.filter((c) => c.status === "published")
       .map(
         (c) =>

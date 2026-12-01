@@ -22,6 +22,8 @@ export default auth((req) => {
   const session = req.auth;
   const isLoggedIn = !!session;
   const role = session?.user?.role?.toLowerCase();
+  const platformOwnerIds = (process.env.PLATFORM_OWNER_USER_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+  const isPlatformOwner = !!session?.user?.id && platformOwnerIds.includes(session.user.id);
 
   const publicRoutes = ["/", "/login", "/register"];
   const isPublic = publicRoutes.includes(pathname)
@@ -30,9 +32,8 @@ export default auth((req) => {
     || pathname === "/c"
     || pathname.startsWith("/c/");
 
-  if (isLoggedIn && (pathname === "/" || pathname === "/login")) {
-    const dest = role === "teacher" ? "/home/teacher" : "/home/student";
-    return NextResponse.redirect(new URL(dest, req.url));
+  if (isLoggedIn && pathname === "/login") {
+    return NextResponse.redirect(new URL("/centres", req.url));
   }
 
   if (pathname.startsWith("/home")) {
@@ -49,13 +50,19 @@ export default auth((req) => {
     }
   }
 
-  if (pathname.startsWith("/admin")) {
+  if (pathname === "/api/admin" || pathname.startsWith("/api/admin/")) {
+    if (!isPlatformOwner || role !== "teacher") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+  }
+
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     if (!isLoggedIn) {
       return NextResponse.redirect(new URL("/login", req.url));
     }
 
-    if (role !== "teacher") {
-      return NextResponse.redirect(new URL("/home/student", req.url));
+    if (!isPlatformOwner || role !== "teacher") {
+      return NextResponse.redirect(new URL("/centres", req.url));
     }
   }
 

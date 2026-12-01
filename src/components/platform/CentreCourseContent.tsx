@@ -5,7 +5,7 @@ import { teachingLanguageNames } from "@/lib/teaching-languages";
 
 type Lesson = { id: string; title: string; body: string | null; durationMins: number; required: boolean; sortOrder: number };
 type Chapter = { id: string; title: string; sortOrder: number; lessons: Lesson[] };
-type Course = { id: string; title: string; languageCode: string; levelLabel: string | null; description: string | null };
+type Course = { id: string; title: string; languageCode: string; levelLabel: string | null; description: string | null; publishedRevisionId: string | null };
 type Editing = { kind: "chapter" | "lesson"; id: string; title: string; body: string; durationMins: number; required: boolean };
 
 const fieldClass = "mt-1 block w-full rounded-xl border border-outline-variant/40 bg-surface px-3 py-3 text-sm font-normal outline-none focus:border-primary focus:ring-2 focus:ring-primary/15";
@@ -20,7 +20,10 @@ export function CentreCourseContent({ slug, course, canEdit }: { slug: string; c
   const [chapterTitle, setChapterTitle] = useState("");
   const [lessonDraft, setLessonDraft] = useState({ chapterId: "", title: "", body: "", durationMins: 15, required: true });
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [publishedRevisionId, setPublishedRevisionId] = useState(course.publishedRevisionId);
+  const [revisionVersion, setRevisionVersion] = useState<number | null>(null);
   const url = `/api/centres/${encodeURIComponent(slug)}/courses/${encodeURIComponent(course.id)}/content`;
+  const publishUrl = `/api/centres/${encodeURIComponent(slug)}/courses/${encodeURIComponent(course.id)}/publish`;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -35,6 +38,28 @@ export function CentreCourseContent({ slug, course, canEdit }: { slug: string; c
   }, [url]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    void fetch(publishUrl, { cache: "no-store" }).then(async (response) => {
+      if (!response.ok) return;
+      const body = await response.json();
+      setPublishedRevisionId(body.publishedRevisionId);
+      setRevisionVersion(body.revisions.find((item: { id: string; version: number }) => item.id === body.publishedRevisionId)?.version ?? null);
+    }).catch(() => undefined);
+  }, [publishUrl]);
+
+  async function publish() {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(publishUrl, { method: "POST" });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? "Không xuất bản được khóa học");
+      setPublishedRevisionId(body.revision.id);
+      setRevisionVersion(body.revision.version);
+      setNotice(`Đã xuất bản phiên bản ${body.revision.version}. Các lớp đang dùng phiên bản cũ không bị thay đổi.`);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Không xuất bản được khóa học"); }
+    finally { setBusy(false); }
+  }
 
   async function send(method: "POST" | "PATCH", input: Record<string, unknown>) {
     setBusy(true); setError(""); setNotice("");
@@ -66,7 +91,8 @@ export function CentreCourseContent({ slug, course, canEdit }: { slug: string; c
   }
 
   return <>
-    <div className="mt-6"><p className="text-xs font-bold uppercase tracking-widest text-primary">LinguaCraft · Học liệu centre</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight">{course.title}</h1><p className="mt-2 text-sm text-on-surface-variant">{teachingLanguageNames([course.languageCode])[0]}{course.levelLabel ? ` · ${course.levelLabel}` : ""} · Bản nháp</p>{course.description && <p className="mt-3 max-w-2xl text-sm leading-6 text-on-surface-variant">{course.description}</p>}<p className="mt-4 max-w-2xl rounded-xl border border-amber-300/40 bg-amber-50 p-3 text-sm text-amber-950">Học liệu này chỉ thuộc centre đang chọn và chưa được xuất bản hoặc ghi danh cho học viên.</p></div>
+    <div className="mt-6"><p className="text-xs font-bold uppercase tracking-widest text-primary">LinguaCraft · Học liệu centre</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight">{course.title}</h1><p className="mt-2 text-sm text-on-surface-variant">{teachingLanguageNames([course.languageCode])[0]}{course.levelLabel ? ` · ${course.levelLabel}` : ""} · {publishedRevisionId ? "Bản nháp & phiên bản đã xuất bản" : "Bản nháp"}</p>{course.description && <p className="mt-3 max-w-2xl text-sm leading-6 text-on-surface-variant">{course.description}</p>}<p className="mt-4 max-w-2xl rounded-xl border border-amber-300/40 bg-amber-50 p-3 text-sm text-amber-950">Học liệu thuộc centre đang chọn. Nội dung chỉnh sửa được giữ ở bản nháp cho tới lần xuất bản tiếp theo.</p></div>
+    <section className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-4" aria-label="Xuất bản khóa học"><div><p className="font-bold">{publishedRevisionId ? `Đã xuất bản${revisionVersion ? ` · Phiên bản ${revisionVersion}` : ""}` : "Chưa xuất bản"}</p><p className="mt-1 text-sm text-on-surface-variant">Lớp học dùng bản chụp nội dung tại thời điểm xuất bản. Bạn vẫn có thể sửa bản nháp.</p></div><button type="button" disabled={!canEdit || busy || loading || chapters.length === 0} onClick={publish} className={buttonClass}>{busy ? "Đang xử lý…" : publishedRevisionId ? "Xuất bản bản mới" : "Xuất bản khóa học"}</button></section>
     {error && <p role="alert" className="mt-5 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
     {notice && <p role="status" className="mt-5 rounded-xl border border-green-300 bg-green-50 p-4 text-sm text-green-800">{notice}</p>}
     {!canEdit && <p className="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Centre đang tạm dừng chỉnh sửa, hoặc ngôn ngữ khoá học đã được bỏ khỏi cấu hình centre.</p>}

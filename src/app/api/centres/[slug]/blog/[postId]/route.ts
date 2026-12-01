@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { ownerTenantBySlug } from "@/lib/tenant-access";
+import { tenantAccessBySlug } from "@/lib/tenant-access";
 
 const noStore = { "Cache-Control": "private, no-store" };
 const editSchema = z.object({
@@ -14,7 +14,7 @@ type Context = { params: Promise<{ slug: string; postId: string }> };
 
 async function editablePost(params: Context["params"]) {
   const { slug, postId } = await params;
-  const scope = await ownerTenantBySlug(slug);
+  const scope = await tenantAccessBySlug(slug, "website.manage", { write: true });
   if (!scope) return null;
   const post = await prisma.tenantBlogPost.findFirst({ where: { id: postId, tenantId: scope.tenant.id } });
   return post ? { scope, post } : null;

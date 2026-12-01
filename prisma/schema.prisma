@@ -185,6 +185,7 @@ model User {
   examAttempts          ExamAttempt[]
   createdTenants        Tenant[]              @relation("TenantCreatedBy")
   tenantMemberships     TenantMembership[]
+  publishedTenantCourseRevisions TenantCourseRevision[] @relation("TenantCoursePublisher")
   tenantAuditEvents     TenantAuditEvent[]
 
   @@map("users")
@@ -230,6 +231,8 @@ enum TenantMemberStatus {
   ACTIVE
   SUSPENDED
   REMOVED
+  EXPIRED
+  REVOKED
 }
 
 model Tenant {
@@ -251,6 +254,8 @@ model Tenant {
   memberships   TenantMembership[]
   auditEvents   TenantAuditEvent[]
   courses       TenantCourse[]
+  tenantClasses TenantClass[]
+  tenantEnrollments TenantEnrollment[]
   publicSite    TenantPublicSite?
   blogPosts     TenantBlogPost[]
 
@@ -266,14 +271,18 @@ model TenantMembership {
   inviteEmail String
   role        TenantMemberRole
   status      TenantMemberStatus @default(INVITED)
+  expiresAt   DateTime?
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  teachingClasses TenantClass[] @relation("TenantClassTeacher")
+  enrollments TenantEnrollment[] @relation("TenantEnrollmentStudent")
 
   @@unique([tenantId, inviteEmail])
   @@unique([tenantId, userId])
+  @@unique([tenantId, id])
   @@index([userId, status])
   @@map("tenant_memberships")
 }
@@ -302,15 +311,37 @@ model TenantCourse {
   description  String?
   languageCode String
   levelLabel   String?
+  publishedRevisionId String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   chapters TenantChapter[]
+  classes TenantClass[]
+  revisions TenantCourseRevision[]
 
   @@index([tenantId, createdAt])
   @@unique([tenantId, id])
   @@map("tenant_courses")
+}
+
+model TenantCourseRevision {
+  id            String   @id @default(cuid())
+  tenantId      String
+  courseId      String
+  version       Int
+  snapshot      Json
+  publishedById String
+  publishedAt   DateTime @default(now())
+
+  course       TenantCourse @relation(fields: [tenantId, courseId], references: [tenantId, id], onDelete: Restrict)
+  publishedBy  User         @relation("TenantCoursePublisher", fields: [publishedById], references: [id], onDelete: Restrict)
+  classes      TenantClass[]
+
+  @@unique([tenantId, courseId, version])
+  @@unique([tenantId, courseId, id])
+  @@index([tenantId, publishedAt])
+  @@map("tenant_course_revisions")
 }
 
 model TenantChapter {
@@ -346,6 +377,66 @@ model TenantLesson {
 
   @@index([tenantId, chapterId, sortOrder])
   @@map("tenant_lessons")
+}
+
+enum TenantClassStatus {
+  ACTIVE
+  CLOSED
+}
+
+model TenantClass {
+  id                  String            @id @default(cuid())
+  tenantId            String
+  courseId            String
+  courseRevisionId    String?
+  teacherMembershipId String
+  name                String
+  description         String?
+  scheduleNote        String?
+  status              TenantClassStatus @default(ACTIVE)
+  closedAt            DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  course      TenantCourse     @relation(fields: [tenantId, courseId], references: [tenantId, id], onDelete: Restrict)
+  courseRevision TenantCourseRevision? @relation(fields: [tenantId, courseId, courseRevisionId], references: [tenantId, courseId, id], onDelete: Restrict)
+  teacher     TenantMembership @relation("TenantClassTeacher", fields: [tenantId, teacherMembershipId], references: [tenantId, id], onDelete: Restrict)
+  enrollments TenantEnrollment[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status])
+  @@index([tenantId, teacherMembershipId])
+  @@map("tenant_classes")
+}
+
+enum TenantEnrollmentStatus {
+  ACTIVE
+  WITHDRAWN
+  COMPLETED
+}
+
+model TenantEnrollment {
+  id                  String                 @id @default(cuid())
+  tenantId            String
+  classId             String
+  studentMembershipId String
+  status              TenantEnrollmentStatus @default(ACTIVE)
+  joinedAt            DateTime               @default(now())
+  leftAt              DateTime?
+  leaveReason         String?
+  transferredFromId   String?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  tenant  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  class   TenantClass      @relation(fields: [tenantId, classId], references: [tenantId, id], onDelete: Restrict)
+  student TenantMembership @relation("TenantEnrollmentStudent", fields: [tenantId, studentMembershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, classId, status])
+  @@index([tenantId, studentMembershipId, status])
+  @@index([transferredFromId])
+  @@map("tenant_enrollments")
 }
 
 model TenantPublicSite {

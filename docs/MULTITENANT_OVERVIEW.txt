@@ -2,12 +2,31 @@
 
 > Quyết định sản phẩm ngày 01/12/2026: LinguaCraft là tên và phạm vi sản phẩm. FunChinese chỉ là nguồn code kế thừa; không dùng làm nhãn sản phẩm, centre mặc định hoặc định vị tiếng Trung duy nhất. Các đoạn lịch sử bên dưới đề xuất “Chinese-first” hoặc tên miền FunChinese không còn là quyết định triển khai. Module HSK/Hán tự vẫn tồn tại như năng lực riêng cho tiếng Trung cho đến khi được chuyển đổi an toàn.
 
+## Quyết định nghiệp vụ: bốn khu vực và quyền truy cập (01/12/2026)
+
+**Bốn khu vực dưới đây là ranh giới sản phẩm, không phải bốn giá trị của một cột `User.role`.** Một người chỉ có một `User` để đăng nhập, nhưng có thể mang vai trò khác nhau ở từng centre qua `TenantMembership`. Quyền platform, quyền trong centre, quyền học một lớp và quyền xem nội dung công khai phải được xét riêng.
+
+| Khu vực | Người dùng | Quyền chính | Điều kiện truy cập |
+| --- | --- | --- | --- |
+| **Platform Admin** | Chủ nền tảng LinguaCraft (bạn) | Quản lý tập trung Organization và Personal Centre, chủ centre, trạng thái, gói/hạn mức, audit và cấu hình cấp nền tảng | Identity được cấp quyền platform riêng; `teacher` của hệ cũ hay `OWNER` của centre không tự mở cổng này |
+| **Organization** | Owner tổ chức; Admin, Teacher, Student, Accountant theo nhu cầu | Owner quyết định cấu hình/gói; Admin vận hành; Teacher dạy lớp được phân công; Student học lớp được ghi danh; Accountant xử lý tài chính được cấp quyền | Membership `ACTIVE` thuộc đúng Organization, permission, phạm vi lớp/tài nguyên và trạng thái hợp đồng hợp lệ |
+| **Personal Centre** | Một Owner là chính giáo viên độc lập; học viên của người này | Owner tự quản trị **và** tự giảng dạy; học viên được mời/ghi danh để học | Chỉ Owner có quyền nhân sự, quản trị, giảng dạy; không thêm Admin, Teacher hay Accountant thứ hai khi vẫn là Personal. Student membership/enrollment vẫn được phép |
+| **Public pages** | Khách chưa đăng nhập, máy tìm kiếm; người đã đăng nhập cũng có thể xem | Đọc landing page, website centre, blog và nội dung giới thiệu đã xuất bản | Không có tenant membership/role; chỉ nội dung được chủ thể có quyền xuất bản và centre đang hoạt động mới công khai |
+
+- `Platform Admin` là quyền cấp nền tảng; `Organization` và `Personal` là **loại centre**; `Public` là nhóm truy cập công khai. Bên trong Organization mới có các role `OWNER`, `ADMIN`, `TEACHER`, `STUDENT`, `ACCOUNTANT`. Chủ Personal dùng `OWNER` với cả quyền quản trị và dạy học, không cần hai membership cho cùng người.
+- `Student` trong Personal là học viên, không phải người vận hành centre. Membership chỉ xác nhận thuộc centre; `Enrollment` của đúng lớp mới cấp quyền xem học liệu riêng, bài tập và kết quả lớp đó. Người có membership ở A không nhận quyền ở B.
+- Public page được tách khỏi portal và chỉ đọc dữ liệu đã xuất bản. Khách để lại thông tin tư vấn trong tương lai cần consent và luồng lead riêng; không tự động trở thành `User`, Student membership hoặc enrollment.
+- Nếu một Platform Admin cũng sở hữu/giảng dạy ở một centre, hai quyền vẫn được kiểm tra độc lập. Global `User.role = teacher/student` là cơ chế kế thừa cho `/admin` và `/home/student`, không phải nguồn phân quyền mới cho `/platform` hay `/centres`.
+- Nâng Personal thành Organization giữ nguyên tenant ID, lớp, membership và lịch sử; sau khi đổi loại mới được mời thêm nhân sự. Không tự động mở thêm vai trò hoặc đổi gói/hạn mức. Chính sách chuyển Owner Personal cần bảo toàn một người vừa quản trị vừa dạy và xử lý lớp đang mở trước khi chuyển.
+
+**Ma trận mặc định trong centre** (còn phải kiểm entitlement, quota và quyền trên tài nguyên cụ thể): Owner quản lý centre, thành viên, khóa, lớp và website; Admin Organization quản lý thành viên, khóa, lớp, website theo ủy quyền; Teacher Organization quản lý học liệu và lớp được giao; Student chỉ học/nộp trong lớp đã ghi danh; Accountant Organization chỉ quản lý tài chính/báo cáo được phép. Không suy quyền từ tên đường dẫn, role toàn cục hay việc biết mã lớp. Custom role chỉ là hướng phát triển sau MVP.
+
 ## Trạng thái triển khai hiện tại
 
 - Platform Owner quản lý Organization và Personal Centre, owner và ngôn ngữ giảng dạy của từng centre.
-- Owner chấp nhận lời mời, xem centre và tạo bản nháp khoá học, chương, bài học thuộc centre với một ngôn ngữ được cấu hình. Học liệu mới có `tenantId`, không dùng bảng `courses` HSK kế thừa.
+- Thành viên chấp nhận lời mời bằng identity đúng email. Owner/Admin Organization có thể mời thành viên theo vai trò; Personal chỉ thêm học viên. Khóa học, chương, bài học mới thuộc centre và có thể xuất bản thành revision bất biến.
 - Owner có thể tạo và chủ động xuất bản website công khai, bài blog của centre. Chỉ centre đang hoạt động và nội dung đã xuất bản được vào trang công khai/sitemap; canonical domain cần cấu hình theo môi trường.
-- Chưa có lớp, ghi danh, bài tập và báo cáo đa ngôn ngữ trong workspace mới. Chương/bài học centre hiện là bản nháp, chưa xuất bản cho học viên. Các luồng học tập kế thừa vẫn chưa được tenant-scope và phải được giữ tách biệt.
+- Đã có lớp và ghi danh gắn centre, lớp dùng revision khóa học đã xuất bản; học viên có thể đọc học liệu của lớp đã ghi danh. Bài tập, chấm điểm, tiến độ, lịch và báo cáo đa ngôn ngữ trong workspace mới chưa được nối đầy đủ. Các luồng học tập kế thừa vẫn chưa được tenant-scope và phải được giữ tách biệt.
 - Chuẩn năng lực phải gắn theo ngôn ngữ và khoá học: HSK cho tiếng Trung, CEFR/IELTS cho tiếng Anh, JLPT cho tiếng Nhật, TOPIK cho tiếng Hàn; một nhãn cấp độ tự do ở bản nháp không phải cơ chế xác minh chứng chỉ.
 - Không dùng lựa chọn ngôn ngữ của centre để suy ra ngôn ngữ giao diện. Localization UI là luồng riêng, bắt đầu bằng tiếng Việt và thiết kế hỗ trợ thêm locale sau.
 
@@ -19,7 +38,7 @@
 4. Chuyển từng engine kế thừa sang adapter theo ngôn ngữ. Giữ HSK, pinyin, Hán tự và TTS tiếng Trung trong adapter `zh`; không hiển thị chúng như tính năng mặc định cho centre khác.
 5. Thêm tuition, CRM, billing, quota, website công khai và analytics sau khi lớp, ghi danh và quyền truy cập đã được cách ly và kiểm thử xuyên tenant.
 
-Các mốc này là backlog triển khai, không phải tính năng đã có. Prototype trong `ui_ux/main.html` vẫn là dữ liệu demo và phải mang nhãn demo rõ ràng.
+Các mốc trên là hướng hoàn thiện: membership, khóa học xuất bản và lớp/ghi danh đã có lát cắt đầu tiên; assignment, quota, lịch và các engine đa ngôn ngữ còn trong backlog. Prototype trong `ui_ux/main.html` vẫn là dữ liệu demo và phải mang nhãn demo rõ ràng.
 
 > Cập nhật nghiên cứu và đối chiếu source ngày 30/11/2026: sản phẩm mở rộng mang tên **LinguaCraft**, kế thừa ứng dụng FunChinese ngay trong repository này. Phần 16–30 bổ sung nghiệp vụ, bằng chứng, nguồn tham khảo và tiêu chí triển khai. Các lựa chọn mới vẫn là đề xuất trừ khi được ghi rõ đã có trong code. Khi có xung đột với giả định stack hoặc chính sách trong phần 1–15, xem phần 16 và sổ quyết định ở phần 29 trước khi triển khai.
 
@@ -1457,7 +1476,9 @@ Mỗi rule production cần test đúng lớp thực thi: UI cho khả năng hi�
 | Khách hàng đầu tiên | Giáo viên độc lập, tiếp theo trung tâm nhỏ | Giả thuyết theo overview, cần chủ sản phẩm chốt |
 | Personal vs tự học | Personal là workspace giáo viên; tự học là scope riêng | Nguyên tắc đã có trong yêu cầu |
 | Owner | Một primary owner MVP, chuyển giao có kiểm soát | Đề xuất |
-| Role | Mặc định Owner/Admin/Teacher/Student; Accountant khi tuition cần | Đề xuất; custom role sau |
+| Bốn khu vực | Platform Admin, Organization, Personal Centre, Public pages là bốn ranh giới sản phẩm, không phải bốn role của User | Chủ sản phẩm chốt 01/12/2026; xem phần quyết định đầu tài liệu |
+| Personal staffing | Một Owner duy nhất tự quản trị và dạy; có Student membership/enrollment; không có thêm Admin/Teacher/Accountant khi còn là Personal | Chủ sản phẩm chốt 01/12/2026 |
+| Role trong Organization | OWNER/ADMIN/TEACHER/STUDENT/ACCOUNTANT theo membership; quyền platform tách riêng | Mặc định MVP; custom role sau |
 | Multi-role | Mô hình có thể hỗ trợ; UI tránh xung đột học/chấm cùng lớp | Cần định nghĩa policy khi triển khai |
 | Quota | Learner/teacher duy nhất, active classes, storage, AI usage | Đề xuất; cần chốt pending seat/carry-over |
 | Giá/gói | Catalogue versioned; số hiện tại là demo | Chưa xác thực giá hoặc biên lợi nhuận |

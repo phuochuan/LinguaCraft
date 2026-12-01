@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { ownerTenantBySlug } from "@/lib/tenant-access";
+import { tenantAccessBySlug } from "@/lib/tenant-access";
 
 const noStore = { "Cache-Control": "private, no-store" };
 const createSchema = z.discriminatedUnion("kind", [
@@ -26,9 +26,9 @@ const editSchema = z.discriminatedUnion("kind", [
 ]);
 type Context = { params: Promise<{ slug: string; courseId: string }> };
 
-async function authorizedCourse(params: Context["params"]) {
+async function authorizedCourse(params: Context["params"], write = false) {
   const { slug, courseId } = await params;
-  const scope = await ownerTenantBySlug(slug);
+  const scope = await tenantAccessBySlug(slug, "courses.manage", { write });
   if (!scope) return null;
   const course = await prisma.tenantCourse.findFirst({
     where: { id: courseId, tenantId: scope.tenant.id },
@@ -55,7 +55,7 @@ export async function GET(_request: Request, { params }: Context) {
 }
 
 export async function POST(request: Request, { params }: Context) {
-  const access = await authorizedCourse(params);
+  const access = await authorizedCourse(params, true);
   if (!access) return NextResponse.json({ error: "Không tìm thấy khoá học trong centre này" }, { status: 404 });
   if (access.scope.tenant.status !== "ACTIVE" || ["RESTRICTED", "CANCELED"].includes(access.scope.tenant.billingStatus)) {
     return NextResponse.json({ error: "Centre đang tạm dừng chỉnh sửa học liệu" }, { status: 403 });
@@ -90,7 +90,7 @@ export async function POST(request: Request, { params }: Context) {
 }
 
 export async function PATCH(request: Request, { params }: Context) {
-  const access = await authorizedCourse(params);
+  const access = await authorizedCourse(params, true);
   if (!access) return NextResponse.json({ error: "Không tìm thấy khoá học trong centre này" }, { status: 404 });
   if (access.scope.tenant.status !== "ACTIVE" || ["RESTRICTED", "CANCELED"].includes(access.scope.tenant.billingStatus)) {
     return NextResponse.json({ error: "Centre đang tạm dừng chỉnh sửa học liệu" }, { status: 403 });

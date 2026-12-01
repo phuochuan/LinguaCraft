@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { NextResponse } from "next/server";
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
@@ -17,10 +19,20 @@ export async function GET(
   _req: Request,
   { params }: { params: Promise<{ lessonId: string; fileName: string }> },
 ) {
+  const session = await auth();
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await prisma.user.findFirst({ where: { id: session.user.id, enabled: true }, select: { role: true } });
+  if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { lessonId, fileName } = await params;
   if (!SAFE_SEGMENT.test(lessonId) || !SAFE_IMAGE_FILE.test(fileName)) {
     return NextResponse.json({ error: "Ảnh không hợp lệ" }, { status: 400 });
   }
+
+  const lesson = await prisma.lesson.findFirst({
+    where: { id: lessonId, ...(user.role === "student" ? { isPublished: true, chapter: { course: { isPublished: true } } } : {}) },
+    select: { id: true },
+  });
+  if (!lesson) return NextResponse.json({ error: "Không tìm thấy bài học hợp lệ" }, { status: 404 });
 
   try {
     const image = await readFile(
@@ -29,7 +41,7 @@ export async function GET(
     return new NextResponse(image, {
       headers: {
         "Content-Type": CONTENT_TYPES[fileName.split(".").pop() ?? ""] ?? "application/octet-stream",
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (error) {
