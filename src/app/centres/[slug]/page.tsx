@@ -27,7 +27,7 @@ export default async function CentrePage({ params }: { params: Promise<{ slug: s
               ["Thành viên active", String(activeMembers)],
             ].map(([label, value]) => <div key={label} className="rounded-xl bg-surface-container-low p-4"><p className="text-xs text-on-surface-variant">{label}</p><p className="mt-2 text-lg font-bold">{value}</p></div>)}
           </div>
-          <div className="mt-7 flex flex-wrap gap-3"><Link href={`/centres/${tenant.slug}/courses`} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-bold text-on-primary">Khoá học của centre →</Link></div>
+          <div className="mt-7 flex flex-wrap gap-3"><Link href={`/centres/${tenant.slug}/courses`} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-bold text-on-primary">Khoá học của centre →</Link><Link href={`/centres/${tenant.slug}/website`} className="inline-flex min-h-11 items-center rounded-xl border border-primary/30 px-5 text-sm font-bold text-primary hover:bg-primary-container/40">Website & blog →</Link></div>
           <div className="mt-7 rounded-xl border border-amber-300/40 bg-amber-50 px-4 py-4 text-sm text-amber-950">
             Workspace hiện chỉ đọc thông tin centre. Các khoá học, lớp, bài tập và dữ liệu học tập kế thừa chưa được gắn tenant; cần chuyển đổi và kiểm tra cách ly phía server trước khi mở chức năng quản lý tại đây.
           </div>

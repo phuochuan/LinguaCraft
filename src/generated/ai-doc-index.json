@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "checksum": "16021481fb2f756707b995a9ac4ab509dcd6b8348a526eabea1395dc6ce7a390",
-  "generatedAt": "2026-11-27T16:35:29.730Z",
-  "documents": 19,
+  "checksum": "ab2862de581874a181202c3cd9a5aee6f241171617eddd1efbd8f878d0d1a166",
+  "generatedAt": "2026-12-01T11:52:36.211Z",
+  "documents": 20,
   "chunks": [
     {
       "id": "9e4e2d478b1f0b03fad5",
@@ -1829,72 +1829,108 @@
       }
     },
     {
-      "id": "99432ba8e3942d1edadc",
+      "id": "4dc4241f9a04a0f0a817",
+      "documentId": "65aed3245bfae902",
+      "title": "LinguaCraft Platform Admin foundation",
+      "source": "docs/features/platform-admin.md",
+      "chunkIndex": 0,
+      "content": "## LinguaCraft Platform Admin foundation\n\n`/platform` is a separate Platform Owner area for Organization and Personal Centres. Its navigation and API are separate from the legacy `/admin` teacher workspace. Platform authority requires an authenticated, enabled `User` whose immutable database ID is in `PLATFORM_OWNER_USER_IDS` (comma-separated). An unset variable denies everyone. The legacy `teacher` role never grants platform access. Each `/api/platform/*` handler repeats the same authorization check; a protected layout alone is insufficient.",
+      "metadata": {
+        "format": "markdown",
+        "section": "LinguaCraft Platform Admin foundation"
+      }
+    },
+    {
+      "id": "4a6fe67dd92e255e5ed3",
+      "documentId": "65aed3245bfae902",
+      "title": "LinguaCraft Platform Admin foundation",
+      "source": "docs/features/platform-admin.md",
+      "chunkIndex": 1,
+      "content": "## Setup\n\n1. Apply reviewed migrations in the intended database. `20261130170000_add_tenant_foundation` adds centre metadata; `20261201100000_add_tenant_teaching_languages` adds centre languages; `20261201110000_add_tenant_courses` adds centre-owned draft courses. The fresh-install migration chain also creates `app_settings` before its existing chatbot migration.\n2. Find the platform owner's existing `users.id` in the intended database and set `PLATFORM_OWNER_USER_IDS` in that environment. Keep the value server-side. The account must be enabled and sign in normally.\n3. Open `/platform`. The area can create a centre, search/filter centre metadata, change name/type/plan/operating/billing status with a required reason, and read the audit trail. Personal → Organization preserves the tenant ID and owner; the reverse transition is blocked.\n\nCentre creation is atomic with an owner membership and audit event. Owner membership starts `INVITED` even when the email matches an existing user. The invited person signs in with that same email, opens `/centres`, and explicitly accepts. Only then does the server set the membership `ACTIVE` and write an audit event. Acceptance is blocked for suspended/archived centres and restricted/canceled billing states. Email delivery is not implemented, so Platform Owner must communicate the invitation outside the app. Slug uniqueness is enforced by the database. Updating a centre uses an `updatedAt` check to reject a conflicting write.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Setup"
+      }
+    },
+    {
+      "id": "e9386000cc02ca738862",
+      "documentId": "65aed3245bfae902",
+      "title": "LinguaCraft Platform Admin foundation",
+      "source": "docs/features/platform-admin.md",
+      "chunkIndex": 2,
+      "content": "`/centres/[slug]` is an owner-only centre summary. Its server query requires an active owner membership for the exact slug; it does not query legacy learning tables. `/centres/[slug]/courses` can create/list draft centre courses in a configured teaching language. The API resolves the tenant from the exact slug and active owner membership server-side; it rejects create when the centre is suspended, archived, restricted or canceled. These draft courses are not yet publishable or available to students. `GET /api/my-centres` returns only this user's active owner memberships and invitations addressed to their current database email. The invitation acceptance route verifies the email and role again inside a transaction.",
+      "metadata": {
+        "format": "markdown",
+        "section": "LinguaCraft Platform Admin foundation"
+      }
+    },
+    {
+      "id": "671711251fe9e2d6d900",
+      "documentId": "65aed3245bfae902",
+      "title": "LinguaCraft Platform Admin foundation",
+      "source": "docs/features/platform-admin.md",
+      "chunkIndex": 3,
+      "content": "## Current boundary\n\nThe new tables only manage centre metadata. Legacy courses, classes, assignments, media, jobs and learning records still have no `tenantId` and continue to use their existing access model. Plan and operating status are not enforced by those legacy APIs. Do not enable multiple production centres for learning CRUD until each relevant read/write path is tenant-scoped and migration/backfill has been validated. Independent student learning must remain separate from tenant learning data.\n\nNew centre-owned draft courses, chapters and lessons use `tenantId` and owner-checked `/api/centres/[slug]/courses/**` routes. They are separate from legacy HSK learning tables and are not available to students yet. Owners can create a public centre page and blog at `/centres/[slug]/website`; public URLs use `/c/[slug]`. Publication is explicit, and suspended/archived centres or draft sites/posts stay out of public routes and sitemap. Set `NEXT_PUBLIC_APP_ORIGIN` to the live LinguaCraft origin before using public SEO URLs.\n\nThis foundation intentionally has no payment processing, quota enforcement, owner transfer, impersonation, invitation delivery, or deletion. Platform Owner sees owner contact and operational metadata, not cross-tenant private student content.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Current boundary"
+      }
+    },
+    {
+      "id": "6b84c6c9b7d118cb0817",
       "documentId": "dfe7490c4a8245c3",
-      "title": "FunChinese Platform Overview",
+      "title": "LinguaCraft platform overview",
       "source": "docs/features/platform-overview.md",
       "chunkIndex": 0,
-      "content": "## Product and roles\n\nFunChinese is a Chinese-learning platform focused on HSK study. Authenticated users have one of two\nroles: students learn and submit work; teachers administer learning content, classes, assignments,\nexams, accounts, feedback, notifications, and operational settings.",
+      "content": "## Product and roles\n\nLinguaCraft serves multiple independent language centres and independent teachers. A global User signs in once; TenantMembership defines the user's role in a centre. Platform Owner is a separate server-side authority configured by immutable User IDs. Personal Centre means a teacher operating a teaching business, not a student's individual learning account.\n\nThe original Chinese learning engine remains available as an independent learning area. Its `teacher` and `student` global roles are inherited implementation details. They do not grant centre ownership or Platform Owner access.",
       "metadata": {
         "format": "markdown",
         "section": "Product and roles"
       }
     },
     {
-      "id": "25279cd74b1799409412",
+      "id": "a1a3abff7a9f5485d01a",
       "documentId": "dfe7490c4a8245c3",
-      "title": "FunChinese Platform Overview",
+      "title": "LinguaCraft platform overview",
       "source": "docs/features/platform-overview.md",
       "chunkIndex": 1,
-      "content": "## Student workspace\n\nThe student workspace is under `/home/student` and includes:\n\n- dashboard progress, XP, streaks, class information, and recent learning activity;\n- published courses, chapters, lessons, and lesson progress;\n- flashcards using spaced repetition and personalized vocabulary state;\n- standard HSK quizzes and AI Quiz sessions with review screens;\n- HSK mock exams in learning or exam mode;\n- assignments, schedule, Hanzi writing practice, and account settings.\n\nAvailability and progress are personalized. A published item can still be locked by course sequence or\nclass teaching progress. The live chatbot context may summarize only the signed-in student's own\nclasses, assignments, schedule, and aggregate learning progress.",
+      "content": "## Current centre workflow\n\n- Platform Owner creates Organization or Personal Centre, chooses teaching languages and an owner, then manages status and plan metadata with an audit reason.\n- The invited owner signs in with the invited email and explicitly accepts in `/centres`.\n- An active owner can open `/centres/[slug]` and create draft courses, chapters and lessons under that centre in one of its configured teaching languages.\n- An active owner can edit a public centre website and blog. The website and each article require explicit publication. Public URLs live under `/c/[slug]`; unpublished content does not enter the sitemap.\n- New centre courses use `tenantId`; HSK content in the legacy `courses` table has no tenant ownership and is not shown as centre-owned content.\n\nThe centre workspace is still an incremental product. Tenant membership for staff and students, enrollment, classes, assignments, publishable lessons, fees, plan entitlement and quota enforcement are not complete. The preview in `ui_ux/main.html` demonstrates intended flows, not live backend functionality. Set `NEXT_PUBLIC_APP_ORIGIN` to the actual LinguaCraft domain before publishing SEO pages; otherwise canonical URLs may point to the legacy `NEXTAUTH_URL`.",
       "metadata": {
         "format": "markdown",
-        "section": "Student workspace"
+        "section": "Current centre workflow"
       }
     },
     {
-      "id": "feb4acb658b15598dfb3",
+      "id": "c7f472c6a11c3a52962e",
       "documentId": "dfe7490c4a8245c3",
-      "title": "FunChinese Platform Overview",
+      "title": "LinguaCraft platform overview",
       "source": "docs/features/platform-overview.md",
       "chunkIndex": 2,
-      "content": "## Teacher workspace\n\nThe teacher workspace is primarily under `/admin`, with a teacher home under `/home/teacher`. It\nsupports account and login-session management, classes and schedules, courses and lessons,\nvocabulary, assignments and grading, question banks, AI questions, HSK exam creation/review,\nstudent feedback, notifications, STT testing, and settings.\n\nThe chatbot may summarize non-sensitive totals and class metadata for a teacher. It does not expose\nstudent identities or private student content through its live database context.",
+      "content": "## Inherited Chinese learning area\n\nThe independent student area under `/home/student` includes HSK courses, flashcards, quizzes, mock exams, Hanzi writing, assignments, schedules, XP, streaks and progress. The teacher area under `/admin` manages those legacy classes and learning records. These modules are currently Chinese-specific and must remain clearly identified as such until language adapters and server-side tenant isolation are implemented.",
       "metadata": {
         "format": "markdown",
-        "section": "Teacher workspace"
+        "section": "Inherited Chinese learning area"
       }
     },
     {
-      "id": "a9121a096258dfe89d1d",
+      "id": "15decb2ff476e79c0980",
       "documentId": "dfe7490c4a8245c3",
-      "title": "FunChinese Platform Overview",
+      "title": "LinguaCraft platform overview",
       "source": "docs/features/platform-overview.md",
       "chunkIndex": 3,
-      "content": "## Learning data\n\nCore learning records include published courses/chapters/lessons, vocabulary entries, lesson\nprogress, spaced-repetition state, quiz/practice sessions, assignments/submissions, daily activity,\nXP, streaks, badges, and exam attempts. Feature-specific behavior is documented in the other files in\n`docs/features/` and is indexed for FunChinese AI.",
+      "content": "## Privacy boundary for LinguaCraft AI\n\nThe information assistant combines indexed feature docs with a fixed, permission-filtered live database summary. It must not claim that preview workflows are live, or that legacy learning records are centre-scoped. It cannot run model-generated SQL, modify data or read secrets, contact identifiers, private submissions or another student's personalized records.",
       "metadata": {
         "format": "markdown",
-        "section": "Learning data"
+        "section": "Privacy boundary for LinguaCraft AI"
       }
     },
     {
-      "id": "79e6622f3211ec198bcd",
+      "id": "b28ff5045fe0934d5763",
       "documentId": "dfe7490c4a8245c3",
-      "title": "FunChinese Platform Overview",
+      "title": "LinguaCraft platform overview",
       "source": "docs/features/platform-overview.md",
       "chunkIndex": 4,
-      "content": "## Privacy boundary for FunChinese AI\n\nFunChinese AI combines versioned feature documentation with a small live database snapshot built by\nfixed server queries. It may read published learning content and an authenticated user's authorized,\nnon-sensitive summary. It cannot browse arbitrary tables, run model-generated SQL, modify data, or\nread secrets, credentials, contact identifiers, network/device audit fields, private submissions, or\nanother student's personalized records.",
-      "metadata": {
-        "format": "markdown",
-        "section": "Privacy boundary for FunChinese AI"
-      }
-    },
-    {
-      "id": "b0bc1dad2c936662e63c",
-      "documentId": "dfe7490c4a8245c3",
-      "title": "FunChinese Platform Overview",
-      "source": "docs/features/platform-overview.md",
-      "chunkIndex": 5,
-      "content": "## User activity timing\n\nVisible authenticated student and teacher/admin layouts emit a heartbeat every 60 seconds. The system\nstores only a safe pathname, server-generated area label, timestamps, and coarse heartbeat/interaction\ncounts. It never records typed text. A path change or a gap longer than 10 minutes starts a new visit.\nAdmin history groups visits separated by at most 10 minutes into one usage period and reports the\nestimated elapsed time for each period.",
+      "content": "## User activity timing\n\nVisible authenticated student and teacher layouts emit a heartbeat every 60 seconds. The system stores a safe pathname, server-generated area label, timestamps and coarse activity counts. It does not record typed text. A path change or gap longer than 10 minutes starts a new visit.",
       "metadata": {
         "format": "markdown",
         "section": "User activity timing"
@@ -2285,23 +2321,47 @@
       }
     },
     {
-      "id": "752373f1acb1c7e366b8",
+      "id": "c5958863f51d1d038a38",
       "documentId": "e02a97f0e5da48c5",
       "title": "Web Push Notifications",
       "source": "docs/features/web-push-notifications.md",
       "chunkIndex": 1,
-      "content": "## Luồng hoạt động\n\n1. Học viên mở menu thông báo và bấm **Bật thông báo trên thiết bị**.\n2. Browser xin quyền, đăng ký `firebase-messaging-sw.js`, lấy FCM token và gửi token về `POST /api/student/push-subscriptions`.\n3. Token được lưu theo user trong `push_subscriptions`; một user có thể có nhiều thiết bị.\n4. Khi server tạo notification chấm bài hoặc tiếp nhận góp ý, Firebase Admin gửi push đến toàn bộ token của user.\n5. Token hết hạn/không hợp lệ được tự xóa sau lần gửi thất bại.\n\nKhi học viên mở website với thông báo chưa đọc, linh vật gấu trúc hiển thị thông báo mới nhất trong\nbong bóng hội thoại. Học viên có thể mở/đánh dấu đã đọc, kéo linh vật sang vị trí khác hoặc ẩn linh vật\ntrong lần truy cập hiện tại. Việc ẩn không được lưu lâu dài nên lần truy cập đầy đủ sau linh vật xuất\nhiện lại bình thường.",
+      "content": "## Luồng hoạt động\n\n1. Học viên mở menu thông báo và bấm **Bật thông báo trên thiết bị**.\n2. Browser xin quyền, đăng ký `firebase-messaging-sw.js`, lấy FCM token và gửi token về `POST /api/student/push-subscriptions`.\n3. Token được lưu theo user trong `push_subscriptions`; một user có thể có nhiều thiết bị.\n4. Khi server tạo notification chấm bài hoặc tiếp nhận góp ý, Firebase Admin gửi push đến toàn bộ token của user.\n5. Token hết hạn/không hợp lệ được tự xóa sau lần gửi thất bại.",
       "metadata": {
         "format": "markdown",
         "section": "Luồng hoạt động"
       }
     },
     {
-      "id": "5dcc96c4bce51d671117",
+      "id": "4921f0cde0194fa09b13",
       "documentId": "e02a97f0e5da48c5",
       "title": "Web Push Notifications",
       "source": "docs/features/web-push-notifications.md",
       "chunkIndex": 2,
+      "content": "## Lịch nhắc tự học hằng ngày\n\n- Tại `/home/student/schedule`, học viên chọn một giờ nhắc mỗi ngày và bật/tắt lịch nhắc.\n- Trình duyệt yêu cầu quyền thông báo ngay khi học viên lưu một lịch đang bật; API chỉ bật lịch khi tài khoản đã có ít nhất một thiết bị nhận push.\n- Giờ nhắc được lưu cùng múi giờ IANA của thiết bị (ví dụ `Asia/Ho_Chi_Minh`) để vẫn đúng khi học viên di chuyển.\n- Worker `npm run study-reminder:worker` kiểm tra lịch định kỳ, tạo notification trong app và gửi FCM. `lastSentOn` chống gửi trùng trong cùng ngày địa phương, kể cả khi có nhiều worker.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Lịch nhắc tự học hằng ngày"
+      }
+    },
+    {
+      "id": "c44283fed904b447542b",
+      "documentId": "e02a97f0e5da48c5",
+      "title": "Web Push Notifications",
+      "source": "docs/features/web-push-notifications.md",
+      "chunkIndex": 3,
+      "content": "## Safari trên iPhone/iPad\n\niOS/iPadOS chỉ cấp quyền Web Push cho web app đã được thêm vào Màn hình chính. Học viên cần mở FunChinese\nbằng Safari, chọn **Chia sẻ → Thêm vào Màn hình chính**, mở lại từ biểu tượng FunChinese rồi bấm bật thông báo.\nWeb App Manifest và Apple web-app metadata được khai báo ở cấp ứng dụng để hỗ trợ luồng cài đặt này.\n\nKhi học viên mở website với thông báo chưa đọc, linh vật gấu trúc hiển thị thông báo mới nhất trong\nbong bóng hội thoại. Học viên có thể mở/đánh dấu đã đọc, kéo linh vật sang vị trí khác hoặc ẩn linh vật\ntrong lần truy cập hiện tại. Việc ẩn không được lưu lâu dài nên lần truy cập đầy đủ sau linh vật xuất\nhiện lại bình thường.",
+      "metadata": {
+        "format": "markdown",
+        "section": "Safari trên iPhone/iPad"
+      }
+    },
+    {
+      "id": "0296a350d0f9f668cd46",
+      "documentId": "e02a97f0e5da48c5",
+      "title": "Web Push Notifications",
+      "source": "docs/features/web-push-notifications.md",
+      "chunkIndex": 4,
       "content": "## Cấu hình bắt buộc\n\n- Client build-time: `NEXT_PUBLIC_FIREBASE_VAPID_KEY`\n- Server runtime: `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`\n\nNếu thiếu cấu hình client, nút bật thông báo báo rõ VAPID key chưa được cấu hình. Nếu thiếu Firebase Admin credentials, notification trong app vẫn hoạt động và push được bỏ qua an toàn.",
       "metadata": {
         "format": "markdown",
@@ -2309,11 +2369,11 @@
       }
     },
     {
-      "id": "116e252afb86ae5aac80",
+      "id": "be8a264233fed6e1f02e",
       "documentId": "e02a97f0e5da48c5",
       "title": "Web Push Notifications",
       "source": "docs/features/web-push-notifications.md",
-      "chunkIndex": 3,
+      "chunkIndex": 5,
       "content": "## Gửi thủ công từ Admin\n\n- Trang `/admin/notifications` thay mục thử nghiệm STT trên menu.\n- Admin tìm học viên theo tên/email, chọn tối đa 100 người, nhập tiêu đề, nội dung và đường dẫn nội bộ tùy chọn.\n- `POST /api/admin/notifications` kiểm tra role teacher, tạo notification trong app và gửi FCM đến các thiết bị đã đăng ký.",
       "metadata": {
         "format": "markdown",

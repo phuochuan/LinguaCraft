@@ -1,4 +1,4 @@
-/* Business workflows for the local FunChinese/LinguaCraft UI preview. */
+/* Business workflows for the local LinguaCraft UI preview. */
 window.createLinguaBusiness = function (ctx) {
   "use strict";
   const {
@@ -459,7 +459,7 @@ window.createLinguaBusiness = function (ctx) {
     return (
       header(
         "Lớp học",
-        "Giữ cấu trúc khóa học, lịch và bài tập của FunChinese; bổ sung ghi danh và phân công.",
+        "Dùng lại cấu trúc khóa học, lịch và bài tập của codebase; bổ sung ghi danh và phân công theo centre.",
         managers()
           ? btn(`${icon("plus")} Tạo lớp học`, "new-class")
           : badge("Chỉ lớp được phân công", "grey"),

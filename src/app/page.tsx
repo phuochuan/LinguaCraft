@@ -62,6 +62,6 @@ export default function HomePage() {
 
       <section className="bg-on-surface px-5 py-16 text-white sm:px-8"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6"><div><h2 className="text-3xl font-extrabold">Tiếp tục trong LinguaCraft</h2><p className="mt-3 max-w-xl text-white/70">Đăng nhập để xem centre đã được mời hoặc tiếp tục lộ trình học tập của bạn.</p></div><Link href="/login" className="inline-flex min-h-12 items-center rounded-xl bg-white px-6 text-sm font-bold text-on-surface hover:bg-surface-container">Đăng nhập</Link></div></section>
     </main>
-    <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-7 text-sm text-on-surface-variant sm:px-8"><span>© {new Date().getFullYear()} LinguaCraft</span><div className="flex gap-5"><Link href="/centres" className="hover:text-primary">Centre của tôi</Link><Link href="/privacy" className="hover:text-primary">Quyền riêng tư</Link><Link href="/terms" className="hover:text-primary">Điều khoản</Link></div></footer>
+    <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-7 text-sm text-on-surface-variant sm:px-8"><span>© {new Date().getFullYear()} LinguaCraft</span><div className="flex gap-5"><Link href="#giaiphap" className="hover:text-primary">Giải pháp</Link><Link href="#ngonngu" className="hover:text-primary">Ngôn ngữ</Link><Link href="/centres" className="hover:text-primary">Centre của tôi</Link></div></footer>
   </div>;
 }

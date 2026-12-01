@@ -16,4 +16,6 @@ Centre creation is atomic with an owner membership and audit event. Owner member
 
 The new tables only manage centre metadata. Legacy courses, classes, assignments, media, jobs and learning records still have no `tenantId` and continue to use their existing access model. Plan and operating status are not enforced by those legacy APIs. Do not enable multiple production centres for learning CRUD until each relevant read/write path is tenant-scoped and migration/backfill has been validated. Independent student learning must remain separate from tenant learning data.
 
+New centre-owned draft courses, chapters and lessons use `tenantId` and owner-checked `/api/centres/[slug]/courses/**` routes. They are separate from legacy HSK learning tables and are not available to students yet. Owners can create a public centre page and blog at `/centres/[slug]/website`; public URLs use `/c/[slug]`. Publication is explicit, and suspended/archived centres or draft sites/posts stay out of public routes and sitemap. Set `NEXT_PUBLIC_APP_ORIGIN` to the live LinguaCraft origin before using public SEO URLs.
+
 This foundation intentionally has no payment processing, quota enforcement, owner transfer, impersonation, invitation delivery, or deletion. Platform Owner sees owner contact and operational metadata, not cross-tenant private student content.

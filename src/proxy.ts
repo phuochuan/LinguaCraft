@@ -24,7 +24,11 @@ export default auth((req) => {
   const role = session?.user?.role?.toLowerCase();
 
   const publicRoutes = ["/", "/login", "/register"];
-  const isPublic = publicRoutes.includes(pathname);
+  const isPublic = publicRoutes.includes(pathname)
+    || pathname === "/sitemap.xml"
+    || pathname === "/robots.txt"
+    || pathname === "/c"
+    || pathname.startsWith("/c/");
 
   if (isLoggedIn && (pathname === "/" || pathname === "/login")) {
     const dest = role === "teacher" ? "/home/teacher" : "/home/student";

@@ -251,6 +251,8 @@ model Tenant {
   memberships   TenantMembership[]
   auditEvents   TenantAuditEvent[]
   courses       TenantCourse[]
+  publicSite    TenantPublicSite?
+  blogPosts     TenantBlogPost[]
 
   @@index([type, status])
   @@index([ownerEmail])
@@ -304,10 +306,85 @@ model TenantCourse {
   updatedAt    DateTime @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  chapters TenantChapter[]
 
   @@index([tenantId, createdAt])
   @@unique([tenantId, id])
   @@map("tenant_courses")
+}
+
+model TenantChapter {
+  id        String   @id @default(cuid())
+  tenantId  String
+  courseId  String
+  title     String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course TenantCourse @relation(fields: [tenantId, courseId], references: [tenantId, id], onDelete: Cascade)
+  lessons TenantLesson[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, courseId, sortOrder])
+  @@map("tenant_chapters")
+}
+
+model TenantLesson {
+  id           String   @id @default(cuid())
+  tenantId     String
+  chapterId    String
+  title        String
+  body         String?
+  durationMins Int      @default(15)
+  required     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  chapter TenantChapter @relation(fields: [tenantId, chapterId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, chapterId, sortOrder])
+  @@map("tenant_lessons")
+}
+
+model TenantPublicSite {
+  tenantId     String   @id
+  headline     String
+  intro        String
+  about        String?
+  contactEmail String?
+  publishedAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_public_sites")
+}
+
+enum TenantBlogStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model TenantBlogPost {
+  id          String           @id @default(cuid())
+  tenantId    String
+  slug        String
+  title       String
+  excerpt     String
+  body        String
+  status      TenantBlogStatus @default(DRAFT)
+  publishedAt DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, status, publishedAt])
+  @@map("tenant_blog_posts")
 }
 
 model UserLoginSession {

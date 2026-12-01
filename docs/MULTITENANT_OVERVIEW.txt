@@ -5,8 +5,9 @@
 ## Trạng thái triển khai hiện tại
 
 - Platform Owner quản lý Organization và Personal Centre, owner và ngôn ngữ giảng dạy của từng centre.
-- Owner chấp nhận lời mời, xem centre và tạo bản nháp khoá học thuộc centre với một ngôn ngữ được cấu hình. Khoá mới có `tenantId`, không dùng bảng `courses` HSK kế thừa.
-- Chưa có chương/bài học, lớp, ghi danh, bài tập và báo cáo đa ngôn ngữ trong workspace mới. Các luồng học tập kế thừa vẫn chưa được tenant-scope và phải được giữ tách biệt.
+- Owner chấp nhận lời mời, xem centre và tạo bản nháp khoá học, chương, bài học thuộc centre với một ngôn ngữ được cấu hình. Học liệu mới có `tenantId`, không dùng bảng `courses` HSK kế thừa.
+- Owner có thể tạo và chủ động xuất bản website công khai, bài blog của centre. Chỉ centre đang hoạt động và nội dung đã xuất bản được vào trang công khai/sitemap; canonical domain cần cấu hình theo môi trường.
+- Chưa có lớp, ghi danh, bài tập và báo cáo đa ngôn ngữ trong workspace mới. Chương/bài học centre hiện là bản nháp, chưa xuất bản cho học viên. Các luồng học tập kế thừa vẫn chưa được tenant-scope và phải được giữ tách biệt.
 - Chuẩn năng lực phải gắn theo ngôn ngữ và khoá học: HSK cho tiếng Trung, CEFR/IELTS cho tiếng Anh, JLPT cho tiếng Nhật, TOPIK cho tiếng Hàn; một nhãn cấp độ tự do ở bản nháp không phải cơ chế xác minh chứng chỉ.
 - Không dùng lựa chọn ngôn ngữ của centre để suy ra ngôn ngữ giao diện. Localization UI là luồng riêng, bắt đầu bằng tiếng Việt và thiết kế hỗ trợ thêm locale sau.
 
