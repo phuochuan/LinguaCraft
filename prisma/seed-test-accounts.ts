@@ -34,6 +34,7 @@ async function main() {
     { email: "org-teacher@linguacraft.local", name: "Giáo Viên Trung Tâm Demo", role: "TEACHER" },
   ];
   await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM tenants WHERE id = ${organization.id} FOR UPDATE`;
     for (const account of accounts) {
       const user = await tx.user.upsert({
         where: { email: account.email },
@@ -46,8 +47,41 @@ async function main() {
         create: { tenantId: organization.id, userId: user.id, inviteEmail: account.email, role: account.role, status: "ACTIVE" },
       });
     }
+    const [teacher, learner, course] = await Promise.all([
+      tx.tenantMembership.findUnique({ where: { tenantId_inviteEmail: { tenantId: organization.id, inviteEmail: "org-teacher@linguacraft.local" } } }),
+      tx.tenantMembership.findUnique({ where: { tenantId_inviteEmail: { tenantId: organization.id, inviteEmail: student.email } } }),
+      tx.tenantCourse.findFirst({ where: { tenantId: organization.id, publishedRevisionId: { not: null } }, orderBy: { createdAt: "asc" } }),
+    ]);
+    if (!teacher || !learner || !course?.publishedRevisionId || learner.status !== "ACTIVE") {
+      throw new Error("The local demo needs an active student and a published Organization course before creating the teacher class.");
+    }
+    const className = "Lớp demo giáo viên LinguaCraft";
+    let demoClass = await tx.tenantClass.findFirst({ where: { tenantId: organization.id, name: className } });
+    if (!demoClass) {
+      demoClass = await tx.tenantClass.create({ data: {
+        tenantId: organization.id, courseId: course.id, courseRevisionId: course.publishedRevisionId,
+        teacherMembershipId: teacher.id, name: className,
+        description: "Lớp mẫu để kiểm tra luồng giáo viên và học sinh trong Organization.",
+      } });
+    } else if (demoClass.teacherMembershipId !== teacher.id || demoClass.status !== "ACTIVE") {
+      demoClass = await tx.tenantClass.update({ where: { id: demoClass.id }, data: {
+        teacherMembershipId: teacher.id, status: "ACTIVE", closedAt: null,
+      } });
+    }
+    const enrollment = await tx.tenantEnrollment.findFirst({ where: {
+      tenantId: organization.id, classId: demoClass.id, studentMembershipId: learner.id,
+    } });
+    if (!enrollment) {
+      await tx.tenantEnrollment.create({ data: {
+        tenantId: organization.id, classId: demoClass.id, studentMembershipId: learner.id,
+      } });
+    } else if (enrollment.status !== "ACTIVE") {
+      await tx.tenantEnrollment.update({ where: { id: enrollment.id }, data: {
+        status: "ACTIVE", leftAt: null, leaveReason: null,
+      } });
+    }
   });
-  console.log("Local Organization Admin and Teacher test accounts are ready.");
+  console.log("Local Organization Admin, Teacher, class and Student enrollment are ready.");
 }
 
 main()

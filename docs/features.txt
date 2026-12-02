@@ -34,7 +34,7 @@ Mục tiêu: từ một khu `/platform`, bạn biết centre nào đang hoạt �
 
 ### 2.3 Trang chi tiết từng centre — yêu cầu quan trọng của bạn
 
-Đề xuất đường dẫn `/platform/centres/[id]` (chưa có). Nút “Quản lý” trong danh sách hiện chỉ mở form sửa metadata; chưa mở một hồ sơ chức năng của centre.
+Đường dẫn `/platform/centres/[id]` đã có hồ sơ vận hành cơ bản. Danh sách có nút “Xem chi tiết” và “Sửa cấu hình” riêng. Hồ sơ chưa có entitlement/quota và cấu hình module riêng từng centre.
 
 Trang chi tiết cần có các tab/khối sau, mỗi số liệu được lấy theo đúng tenant ID ở server:
 
@@ -106,7 +106,7 @@ Trạng thái trang phải xử lý centre không tồn tại, bị lưu trữ, 
 
 ## 8. Thứ tự triển khai đề xuất từ hiện trạng
 
-P0. Tạo trang chi tiết centre cho Admin nền tảng: thông tin, trạng thái lời mời admin chính, số liệu cơ bản, chức năng đã triển khai/chưa triển khai, website public, audit theo tenant. Chỉ đọc tổng hợp; không mở dữ liệu riêng tư. Nghiệm thu: từ `/platform/centres`, mở được từng centre, kiểm tra số liệu đúng tenant và khác centre không lẫn nhau.
+P0. [ĐÃ CÓ PHẦN CƠ BẢN] Trang chi tiết `/platform/centres/[id]` cho Admin nền tảng: thông tin, trạng thái lời mời admin chính, số liệu cơ bản, module đã triển khai/chưa triển khai, website public và audit theo tenant. API `/api/platform/tenants/[id]` chỉ trả tổng hợp và metadata; không mở dữ liệu riêng tư. Chưa có entitlement/quota riêng theo centre và chưa có phân trang audit.
 
 P0. Làm catalogue chức năng + entitlement/override + quota/usage thật; nguồn quyết định quyền server dùng chung với bảng “chức năng centre” của Admin nền tảng và thông báo bị chặn trong centre. Nghiệm thu: đổi cấu hình có audit; API cùng bị chặn khi tính năng tắt/vượt hạn, không chỉ ẩn nút UI.
 
@@ -117,6 +117,6 @@ P1. Hoàn thiện website/SEO và lead công khai, sau đó billing/học phí n
 ## 9. Những giới hạn hiện tại cần hiển thị trung thực
 
 - `Tenant.plan` và `billingStatus` đang là metadata; chưa có payment, feature entitlement, quota usage hay hóa đơn SaaS. Trạng thái `RESTRICTED/CANCELED` có chặn một số thao tác ghi của centre, nhưng chưa phải chính sách quyền lợi hoàn chỉnh.
-- Platform Admin chưa có `/platform/centres/[id]` và chưa xem được “centre có chức năng gì” theo từng module. Danh sách hiện tối đa 100 centre; audit tối đa 100 mục gần nhất.
+- Platform Admin đã có `/platform/centres/[id]` để xem module nào đã được triển khai chung và mức sử dụng của từng centre. Chưa có bật/tắt module theo centre hoặc quota thật. Danh sách hiện tối đa 100 centre; audit tối đa 100 mục gần nhất.
 - Đã có course/class/enrollment/assignment mới theo tenant, nhưng nhiều màn hình học tập FunChinese cũ vẫn dùng bảng/route toàn cục và nội dung HSK. Không nối chúng thẳng vào centre cho tới khi mọi đường đọc/ghi, media và worker được kiểm tra tenant scope.
 - UI preview tại `ui_ux/main.html` chỉ mô phỏng nghiệp vụ; không thay thế phân quyền, quota hoặc cách ly dữ liệu ở server.

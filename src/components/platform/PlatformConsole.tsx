@@ -188,7 +188,7 @@ export function PlatformConsole({ view }: { view: View }) {
       </div>
 
       <div className="mb-6 rounded-xl border border-amber-300/40 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-        Ngôn ngữ giảng dạy và centre được lưu trong database. Các khoá học, lớp và bài tập kế thừa chưa gắn tenant; chưa mở quản lý học tập đa centre cho đến khi hoàn tất cách ly dữ liệu phía server.
+        Khóa học, lớp và bài tập mới của LinguaCraft được gắn riêng theo từng centre. Các bài luyện HSK kế thừa vẫn là khu tự học độc lập, chưa thuộc centre.
       </div>
       {error && <p role="alert" className="mb-5 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
       {success && <p role="status" className="mb-5 rounded-xl border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</p>}
@@ -228,7 +228,7 @@ export function PlatformConsole({ view }: { view: View }) {
                   <td className="px-4 py-4">{teachingLanguageNames(tenant.teachingLanguages).join(", ") || "Chưa cấu hình"}</td>
                   <td className="px-4 py-4">{statusLabel[tenant.status]}</td>
                   <td className="px-4 py-4">{billingLabel[tenant.billingStatus]}</td>
-                  <td className="px-4 py-4"><button type="button" className="font-bold text-primary hover:underline" onClick={() => openEdit(tenant)}>Quản lý</button></td>
+                  <td className="px-4 py-4"><div className="flex flex-col gap-2"><Link href={`/platform/centres/${tenant.id}`} className="font-bold text-primary hover:underline">Xem chi tiết</Link><button type="button" className="text-left font-semibold text-on-surface-variant hover:underline" onClick={() => openEdit(tenant)}>Sửa cấu hình</button></div></td>
                 </tr>)}</tbody>
               </table>
             </div>}
