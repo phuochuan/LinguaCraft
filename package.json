@@ -15,6 +15,7 @@
     "test:s3-object-key": "node src/lib/s3-object-key.test.cjs",
     "test:exam": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' src/lib/exam/exam.test.ts",
     "test:ai-knowledge": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' src/lib/ai-knowledge.test.ts",
+    "seed:test-accounts": "node --experimental-strip-types prisma/seed-test-accounts.ts",
     "ai:index-docs": "node scripts/ai-index-docs.mjs",
     "vocabulary-import:worker": "ts-node --transpile-only --compiler-options '{\"module\":\"CommonJS\",\"moduleResolution\":\"Node\"}' scripts/vocabulary-import-worker.ts",
     "exam:worker": "ts-node --transpile-only --compiler-options '{\"module\":\"CommonJS\",\"moduleResolution\":\"Node\"}' scripts/exam-worker.ts",

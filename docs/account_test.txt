@@ -1,0 +1,30 @@
+LINGUACRAFT — TÀI KHOẢN TEST LOCAL
+
+Chỉ dùng với PostgreSQL local `linguacraft_local` và app http://127.0.0.1:3000.
+Đăng nhập tại http://127.0.0.1:3000/login.
+Mật khẩu chung: LinguaCraft@2026
+
+1. Admin nền tảng (đồng thời là Admin centre chính của Organization demo)
+   Email: teacher@linguacraft.local
+   Xem: /platform và /centres/lingua-ha-noi-demo
+
+2. Admin centre của Organization demo
+   Email: org-admin@linguacraft.local
+   Xem: /centres/lingua-ha-noi-demo
+
+3. Giáo viên của Organization demo
+   Email: org-teacher@linguacraft.local
+   Xem: /centres/lingua-ha-noi-demo
+   Hiện chưa được phân công lớp; danh sách lớp có thể trống.
+
+4. Học sinh của Organization demo (đồng thời là Admin centre chính của Personal demo)
+   Email: student@linguacraft.local
+   Xem: /centres/lingua-ha-noi-demo/learn và /centres/co-mai-demo
+
+Trang public không cần đăng nhập: / và /c/[slug] nếu centre đã xuất bản website.
+
+Tạo/cập nhật hai tài khoản Organization còn thiếu trên database local:
+  npm run seed:test-accounts
+
+Hai tài khoản `teacher@...` và `student@...` đến từ seed cơ sở trong prisma/seed.ts.
+Script test chỉ chạy khi DATABASE_URL trỏ tới linguacraft_local trên localhost/127.0.0.1.
