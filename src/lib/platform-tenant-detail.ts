@@ -19,13 +19,14 @@ export async function getPlatformTenantDetail(id: string) {
   });
   if (!tenant) return null;
 
-  const [members, courses, classes, enrollments, assignments, submissions, blogs, audit] = await Promise.all([
+  const [members, courses, classes, enrollments, assignments, submissions, lessonsCompleted, blogs, audit] = await Promise.all([
     prisma.tenantMembership.groupBy({ by: ["role", "status"], where: { tenantId: id }, _count: { _all: true } }),
     prisma.tenantCourse.groupBy({ by: ["publishedRevisionId"], where: { tenantId: id }, _count: { _all: true } }),
     prisma.tenantClass.groupBy({ by: ["status"], where: { tenantId: id }, _count: { _all: true } }),
     prisma.tenantEnrollment.groupBy({ by: ["status"], where: { tenantId: id }, _count: { _all: true } }),
     prisma.tenantAssignment.count({ where: { tenantId: id } }),
     prisma.tenantSubmission.count({ where: { tenantId: id } }),
+    prisma.tenantLessonProgress.count({ where: { tenantId: id } }),
     prisma.tenantBlogPost.groupBy({ by: ["status"], where: { tenantId: id }, _count: { _all: true } }),
     prisma.tenantAuditEvent.findMany({
       where: { tenantId: id }, orderBy: { createdAt: "desc" }, take: 10,
@@ -50,7 +51,7 @@ export async function getPlatformTenantDetail(id: string) {
       classesActive: count(classes, (row) => row.status === "ACTIVE"),
       classesClosed: count(classes, (row) => row.status === "CLOSED"),
       enrollmentsActive: count(enrollments, (row) => row.status === "ACTIVE"),
-      assignments, submissions,
+      assignments, submissions, lessonsCompleted,
       postsDraft: count(blogs, (row) => row.status === "DRAFT"),
       postsPublished: count(blogs, (row) => row.status === "PUBLISHED"),
     },

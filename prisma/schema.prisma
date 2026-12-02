@@ -437,12 +437,30 @@ model TenantEnrollment {
   class   TenantClass      @relation(fields: [tenantId, classId], references: [tenantId, id], onDelete: Restrict)
   student TenantMembership @relation("TenantEnrollmentStudent", fields: [tenantId, studentMembershipId], references: [tenantId, id], onDelete: Restrict)
   submissions TenantSubmission[]
+  lessonProgress TenantLessonProgress[]
 
   @@unique([tenantId, classId, id])
   @@index([tenantId, classId, status])
   @@index([tenantId, studentMembershipId, status])
   @@index([transferredFromId])
   @@map("tenant_enrollments")
+}
+
+// Completion is tied to one enrollment and the lesson ID in its pinned course revision.
+// Snapshot lesson IDs remain valid even when an author later edits the source lesson.
+model TenantLessonProgress {
+  id           String   @id @default(cuid())
+  tenantId     String
+  classId      String
+  enrollmentId String
+  lessonId     String
+  completedAt  DateTime @default(now())
+
+  enrollment TenantEnrollment @relation(fields: [tenantId, classId, enrollmentId], references: [tenantId, classId, id], onDelete: Restrict)
+
+  @@unique([tenantId, enrollmentId, lessonId])
+  @@index([tenantId, classId, enrollmentId])
+  @@map("tenant_lesson_progress")
 }
 
 model TenantAssignment {

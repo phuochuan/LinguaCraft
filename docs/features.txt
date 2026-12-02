@@ -81,7 +81,7 @@ Trạng thái trang phải xử lý centre không tồn tại, bị lưu trữ, 
 ## 5. Học sinh — học đúng lớp đã ghi danh
 
 - [ĐÃ CÓ] Một User có thể là Học sinh ở một centre và giữ vai trò khác ở centre khác. Xem danh sách lớp đã ghi danh; đọc bài học trong revision khóa gắn lớp; xem bài tập của lớp, nộp nội dung chữ, xem điểm/phản hồi/lần làm lại của chính mình.
-- [MỘT PHẦN] Chưa có tiến độ hoàn thành bài học đa ngôn ngữ theo centre, lịch buổi học/điểm danh thật, media submission đa định dạng, thông báo theo centre và các bài luyện tập legacy được nối vào lớp.
+- [MỘT PHẦN] Đã có đánh dấu hoàn thành bài học và thanh tiến độ theo enrollment, gắn snapshot khóa học của lớp; chưa có nhắc học, báo cáo tiến độ cho giáo viên, lịch buổi học/điểm danh thật, media submission đa định dạng, thông báo theo centre hoặc các bài luyện tập legacy được nối vào lớp.
 - [LEGACY] `/home/student` có HSK, flashcard, quiz, luyện đề, Hán tự, XP/streak, lịch và bài tập cũ; dữ liệu đó đang ở phạm vi cá nhân/toàn cục, chưa phải dữ liệu lớp của centre mới. Giữ tự học độc lập, không tự nhập lịch sử cũ vào bất kỳ centre nào.
 - Học sinh không đọc lớp chưa ghi danh, bài nộp/điểm của người khác, cấu hình centre hay dữ liệu centre khác. Membership thôi chưa đủ để mở nội dung lớp.
 

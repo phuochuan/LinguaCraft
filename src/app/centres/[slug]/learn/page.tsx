@@ -3,6 +3,7 @@ import Link from "next/link";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { tenantAccessBySlug } from "@/lib/tenant-access";
+import { LessonCompletionButton } from "@/components/centres/LessonCompletionButton";
 
 const snapshotSchema = z.object({
   title: z.string(),
@@ -26,6 +27,15 @@ export default async function CentreLearningPage({ params }: { params: Promise<{
     orderBy: { joinedAt: "desc" },
     include: { class: { include: { courseRevision: true } } },
   });
+  const completed = await prisma.tenantLessonProgress.findMany({
+    where: { tenantId: scope.tenant.id, enrollmentId: { in: enrollments.map((enrollment) => enrollment.id) } },
+    select: { enrollmentId: true, lessonId: true },
+  });
+  const completedByEnrollment = new Map<string, Set<string>>();
+  for (const item of completed) {
+    if (!completedByEnrollment.has(item.enrollmentId)) completedByEnrollment.set(item.enrollmentId, new Set());
+    completedByEnrollment.get(item.enrollmentId)?.add(item.lessonId);
+  }
 
   return <main className="px-5 py-8 sm:px-8"><div className="mx-auto max-w-6xl">
     <p className="text-xs font-bold uppercase tracking-widest text-primary">LinguaCraft · {scope.tenant.name}</p>
@@ -35,10 +45,15 @@ export default async function CentreLearningPage({ params }: { params: Promise<{
     <div className="mt-7 space-y-6">{enrollments.map((enrollment) => {
       const revision = enrollment.class.courseRevision;
       const parsed = snapshotSchema.safeParse(revision?.snapshot);
+      const done = completedByEnrollment.get(enrollment.id) ?? new Set<string>();
+      const totalLessons = parsed.success ? parsed.data.chapters.reduce((sum, chapter) => sum + chapter.lessons.length, 0) : 0;
+      const currentLessonIds = new Set(parsed.success ? parsed.data.chapters.flatMap((chapter) => chapter.lessons.map((lesson) => lesson.id)) : []);
+      const doneCount = [...done].filter((lessonId) => currentLessonIds.has(lessonId)).length;
       return <section key={enrollment.id} className="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-primary">{enrollment.class.name}</p><h2 className="mt-2 text-2xl font-extrabold">{parsed.success ? parsed.data.title : "Học liệu khóa học"}</h2></div>{revision && <span className="rounded-full bg-primary-container px-3 py-1 text-xs font-bold text-on-primary-container">Phiên bản {revision.version}</span>}</div>
+        {parsed.success && <div className="mt-4"><p className="text-sm font-semibold">Tiến độ: {doneCount}/{totalLessons} bài học</p><div role="progressbar" aria-label={`Tiến độ lớp ${enrollment.class.name}`} aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={totalLessons} className="mt-2 h-2 overflow-hidden rounded-full bg-surface-container"><div className="h-full rounded-full bg-primary" style={{ width: `${totalLessons ? (doneCount / totalLessons) * 100 : 0}%` }} /></div></div>}
         {!parsed.success && <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Học liệu của lớp chưa sẵn sàng. Vui lòng liên hệ centre.</p>}
-        {parsed.success && <ol className="mt-6 space-y-5">{parsed.data.chapters.map((chapter, chapterIndex) => <li key={chapter.id} className="rounded-xl border border-outline-variant/20 p-4"><h3 className="font-bold">{chapterIndex + 1}. {chapter.title}</h3><ol className="mt-3 space-y-3">{chapter.lessons.map((lesson, lessonIndex) => <li key={lesson.id} className="rounded-lg bg-surface-container-low p-4"><p className="font-semibold">{chapterIndex + 1}.{lessonIndex + 1} {lesson.title}</p><p className="mt-1 text-xs text-on-surface-variant">{lesson.durationMins} phút · {lesson.required ? "Bắt buộc" : "Tùy chọn"}</p>{lesson.body && <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-on-surface-variant">{lesson.body}</p>}</li>)}</ol></li>)}</ol>}
+        {parsed.success && <ol className="mt-6 space-y-5">{parsed.data.chapters.map((chapter, chapterIndex) => <li key={chapter.id} className="rounded-xl border border-outline-variant/20 p-4"><h3 className="font-bold">{chapterIndex + 1}. {chapter.title}</h3><ol className="mt-3 space-y-3">{chapter.lessons.map((lesson, lessonIndex) => <li key={lesson.id} className="rounded-lg bg-surface-container-low p-4"><p className="font-semibold">{chapterIndex + 1}.{lessonIndex + 1} {lesson.title}</p><p className="mt-1 text-xs text-on-surface-variant">{lesson.durationMins} phút · {lesson.required ? "Bắt buộc" : "Tùy chọn"}</p>{lesson.body && <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-on-surface-variant">{lesson.body}</p>}<LessonCompletionButton slug={slug} enrollmentId={enrollment.id} lessonId={lesson.id} completed={done.has(lesson.id)} canComplete={enrollment.class.status === "ACTIVE"} /></li>)}</ol></li>)}</ol>}
       </section>;
     })}</div>
   </div></main>;

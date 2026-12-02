@@ -1,5 +1,11 @@
 # Courses & Lessons
 
+## LinguaCraft centre lesson progress
+
+Centre learning uses a published course revision pinned to each class, separate from the legacy HSK tables below. `TenantLessonProgress` records completion by tenant, enrollment and snapshot lesson ID. Only a student with an active membership and enrollment in an active class may call `POST /api/centres/[slug]/learn/progress` with `{ enrollmentId, lessonId }`. The API verifies that the lesson ID occurs in that class revision and is idempotent: repeating the request keeps the first completion time and writes no second audit event. `/centres/[slug]/learn` shows the count and completed state for each enrolled class. This first slice does not implement lesson locking, XP, teacher reporting or automatic completion based on reading time.
+
+Apply `20261202140000_tenant_lesson_progress` and run `npx prisma generate` before starting the updated app. The local demo database was updated with this migration SQL directly because it predates the repository's migration history.
+
 ## Overview
 
 Hệ thống khóa học HSK có cấu trúc: **Course → Chapter → Lesson**. Mỗi lesson chứa content blocks và vocabulary.

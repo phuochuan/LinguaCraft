@@ -60,6 +60,7 @@ export default async function PlatformCentreDetail({ params }: { params: Promise
       <Metric label="Khóa nháp" value={usage.coursesDraft} /><Metric label="Lớp đang mở" value={usage.classesActive} />
       <Metric label="Lớp đã đóng" value={usage.classesClosed} /><Metric label="Ghi danh active" value={usage.enrollmentsActive} />
       <Metric label="Bài tập" value={usage.assignments} /><Metric label="Lượt nộp bài" value={usage.submissions} />
+      <Metric label="Bài học đã hoàn thành" value={usage.lessonsCompleted} />
     </div></section>
 
     <section aria-labelledby="features-title" className="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-5 sm:p-6"><h2 id="features-title" className="text-xl font-bold">Chức năng</h2><p className="mt-1 text-sm text-on-surface-variant">Trạng thái triển khai chung của hệ thống. Chưa có cấu hình bật/tắt riêng theo centre.</p><ul className="mt-4 grid gap-2 sm:grid-cols-2">{modules.map((module) => <li key={module.name} className="flex items-center justify-between gap-3 rounded-xl bg-surface-container-low p-3 text-sm"><span className="font-semibold">{module.name}</span><span className={module.ready ? "text-emerald-700" : "text-amber-700"}>{module.ready ? "Đã triển khai" : "Chưa triển khai"}</span></li>)}</ul></section>
