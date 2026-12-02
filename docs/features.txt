@@ -1,0 +1,122 @@
+# LinguaCraft — chức năng theo vai trò và quản trị centre
+
+Cập nhật: 02/12/2026. Nguồn quyết định: yêu cầu mới nhất của chủ sản phẩm và docs/MULTITENANT_OVERVIEW.txt. Nguồn hiện trạng: src/app/platform, src/app/centres, src/app/c, src/app/api/platform, src/app/api/centres, src/lib/platform-tenants.ts, src/lib/tenant-access.ts, prisma/schema.prisma. File này là đặc tả nghiệp vụ và đối chiếu code, không khẳng định tất cả mục đã chạy.
+
+## 1. Vai trò và phạm vi
+
+Chỉ có bốn vai trò sản phẩm: (1) Admin nền tảng là chủ LinguaCraft; (2) Admin centre; (3) Giáo viên; (4) Học sinh. Không có vai trò Kế toán. Khách xem trang public không phải một role đăng nhập.
+
+- Organization và Personal Centre là hai loại centre, không phải role. Một User đăng nhập một lần, có thể thuộc nhiều centre; quyền trong từng centre lấy từ TenantMembership ACTIVE. Membership không tự động cho quyền vào mọi lớp: học sinh cần TenantEnrollment ACTIVE của đúng lớp.
+- `OWNER` trong database là Admin centre chính: có quyền chuyển giao centre và quản lý gói. `ADMIN` cũng hiển thị là Admin centre, nhưng không có quyền chuyển giao. Đây là khác biệt trách nhiệm nội bộ, không phải vai trò sản phẩm thứ năm.
+- Personal có đúng một Admin centre chính, đồng thời là người dạy. Personal được có học sinh nhưng không mời thêm Admin centre hoặc Giáo viên. Muốn có nhiều người dạy phải nâng thành Organization.
+- Admin nền tảng được xác thực bằng allowlist User ID trên server (`PLATFORM_OWNER_USER_IDS`), không suy từ `User.role = teacher` của code cũ và không tự trở thành thành viên của centre.
+- Quyền hiệu lực = User hợp lệ + trạng thái centre + membership/role đúng centre + phạm vi lớp/tài nguyên + điều kiện gói/hạn mức. Đường dẫn hoặc ID do client gửi không cấp thêm quyền.
+
+Ký hiệu trạng thái: [ĐÃ CÓ] đã thấy trong code mới; [MỘT PHẦN] đã có một đoạn luồng nhưng thiếu phần cần để vận hành đầy đủ; [CẦN LÀM] chưa có trong app mới. Các module FunChinese kế thừa chỉ được ghi là [LEGACY], chưa coi là chức năng đa centre.
+
+## 2. Admin nền tảng — quản trị TẤT CẢ Organization và Personal Centre
+
+Mục tiêu: từ một khu `/platform`, bạn biết centre nào đang hoạt động, ai phụ trách, centre đang dùng/chưa dùng chức năng nào, giới hạn và tình trạng vận hành; bạn có thể điều chỉnh chính sách của centre mà không phải đăng nhập bằng tài khoản của centre đó.
+
+### 2.1 Tổng quan toàn hệ thống
+
+- [ĐÃ CÓ] Xem tổng số centre, số Organization, số Personal, số centre cần chú ý. Danh sách tìm theo tên/slug/email admin chính, lọc loại và trạng thái. UI hiện lấy tối đa 100 bản ghi, chưa có phân trang đầy đủ (`/platform`, `/platform/centres`, `GET /api/platform/tenants`).
+- [CẦN LÀM] Thống kê centre mới, centre hoạt động thực tế, centre ngừng dùng, dùng thử/hết hạn, mức sử dụng theo gói và sự cố theo thời gian; định nghĩa chỉ số, kỳ và cách đếm trước khi hiển thị.
+- [CẦN LÀM] Bộ lọc nâng cao theo gói, billing, ngôn ngữ, ngày tạo, tình trạng website, chức năng bật/tắt; phân trang server và xuất dữ liệu quản trị phù hợp.
+
+### 2.2 Tạo và vận hành centre
+
+- [ĐÃ CÓ] Tạo Organization hoặc Personal với tên, slug, gói metadata, ngôn ngữ giảng dạy và email Admin centre chính. Tạo membership INVITED và audit trong cùng transaction. Người được mời đăng nhập đúng email và chấp nhận tại `/centres`; app chưa gửi email mời tự động.
+- [ĐÃ CÓ] Sửa tên, loại centre, gói metadata, trạng thái vận hành ACTIVE/SUSPENDED/ARCHIVED, trạng thái billing TRIAL/ACTIVE/PAST_DUE/RESTRICTED/CANCELED và ngôn ngữ. Bắt buộc lý do, có optimistic conflict check và nhật ký. Chỉ cho phép Personal -> Organization; không tự hạ Organization -> Personal.
+- [ĐÃ CÓ] Xem audit gần nhất và lọc theo tenant ID qua API (`/platform/audit`, `GET /api/platform/audit`); UI hiện hiển thị 100 mục gần nhất.
+- [CẦN LÀM] Luồng thay Admin centre chính từ platform khi mất quyền truy cập, cần xác minh người yêu cầu, lịch sử và chống chiếm đoạt. Không đổi owner bằng cách sửa email metadata đơn thuần.
+- [CẦN LÀM] Quy trình đình chỉ, kích hoạt lại, đóng centre, xuất dữ liệu và lưu trữ/xóa theo chính sách; nêu rõ tác động tới website public, quyền đọc dữ liệu cũ và thao tác ghi mới.
+
+### 2.3 Trang chi tiết từng centre — yêu cầu quan trọng của bạn
+
+Đề xuất đường dẫn `/platform/centres/[id]` (chưa có). Nút “Quản lý” trong danh sách hiện chỉ mở form sửa metadata; chưa mở một hồ sơ chức năng của centre.
+
+Trang chi tiết cần có các tab/khối sau, mỗi số liệu được lấy theo đúng tenant ID ở server:
+
+1. **Thông tin & vận hành:** ID, tên/slug, Organization hay Personal, admin chính và trạng thái lời mời, ngôn ngữ giảng dạy, gói, billing, ngày tạo/cập nhật, trạng thái công khai, liên kết website public. Thao tác thay đổi cần lý do và audit.
+2. **Chức năng centre đang có:** bảng cho từng module như Thành viên, Khóa/bài học, Lớp/ghi danh, Bài tập/chấm, Lịch/điểm danh, Website/blog, AI, Báo cáo, Học phí. Mỗi dòng phải cho biết: đã triển khai trong hệ thống chưa; gói có cho phép không; centre có được bật riêng không; trạng thái hiệu lực hiện tại; nguyên nhân bị khóa; hạn mức/đã dùng nếu có; người và thời điểm đổi cấu hình. Không được hiển thị “bật” cho chức năng chưa có backend.
+3. **Quy mô sử dụng:** tổng thành viên theo role/trạng thái, số học sinh active duy nhất, giáo viên active, khóa nháp/đã xuất bản, lớp mở/đóng, ghi danh, bài tập và lượt nộp ở mức tổng hợp. Tách dữ liệu của từng centre; không đếm legacy toàn cục như dữ liệu của centre.
+4. **Gói & giới hạn:** hợp đồng/gói đang hiệu lực, ngày hiệu lực, entitlement, quota, usage, cảnh báo gần/vượt hạn mức, lịch sử thay đổi. Hiện `Tenant.plan` và billingStatus chỉ là metadata; chưa có entitlement/usage engine hay thanh toán thật.
+5. **Website & SEO:** trạng thái website/blog đã xuất bản, URL public, lần xuất bản gần nhất và kiểm tra sitemap/canonical. Chỉ xem nội dung public hoặc metadata cần vận hành.
+6. **Nhật ký & hỗ trợ:** thay đổi cấu hình, lời mời/chuyển Admin centre chính, cảnh báo vận hành, actor/lý do/thời điểm. Nếu cần hỗ trợ nội dung riêng của centre, phải có quyền hỗ trợ tạm thời, lý do, phạm vi, thời hạn và audit; Admin nền tảng không mặc định đọc bài nộp, điểm hay file học sinh.
+
+Trạng thái trang phải xử lý centre không tồn tại, bị lưu trữ, chưa có admin active, chưa xuất bản website, chưa có usage, dữ liệu đang tải/lỗi. Chỉ mở link vào workspace riêng khi chính Admin nền tảng cũng có membership tương ứng hoặc đã có luồng hỗ trợ được cấp quyền; không giả lập quyền bằng cách đổi URL.
+
+### 2.4 Quyền và giới hạn của Admin nền tảng
+
+- Quản trị cấu hình, gói, trạng thái và danh mục chức năng của mọi centre; xem số liệu vận hành tổng hợp. [MỘT PHẦN: chỉ metadata, audit và thống kê số centre đã có.]
+- Quản trị catalogue gói/entitlement, override chức năng/quota theo centre, cảnh báo usage, đối soát và hóa đơn SaaS. [CẦN LÀM; không suy rằng sửa `plan` hiện nay đã cấp đủ chức năng.]
+- Không tự động xem hoặc sửa bài học riêng, bài nộp, điểm, tin nhắn, file của một centre; không tự động đóng vai Giáo viên/Học sinh. [NGUYÊN TẮC QUYỀN.]
+
+## 3. Admin centre — quản lý một centre thuộc quyền
+
+### Organization
+
+- [ĐÃ CÓ] Xem tổng quan centre và chuyển giữa các centre mình là thành viên (`/centres`). Chỉ quản lý centre có membership ACTIVE; không xem dữ liệu centre khác.
+- [ĐÃ CÓ] Mời Admin centre (chỉ admin chính), Giáo viên, Học sinh; xem danh sách, đổi role, khóa/kích hoạt, thu hồi/mời lại, gỡ thành viên. Admin chính chuyển giao quyền chính; không được tự xóa admin chính cuối cùng. Email mời tự động chưa có.
+- [ĐÃ CÓ] Tạo khóa theo ngôn ngữ được cấu hình; soạn chương/bài, xuất bản revision; tạo lớp gắn revision khóa đã xuất bản, phân công giáo viên, ghi danh/rút/chuyển học sinh và đóng/mở lớp. Học sinh cần enrollment riêng để vào lớp.
+- [ĐÃ CÓ] Giao bài theo lớp, xem bài nộp, chấm và sửa điểm có lịch sử/reason, giao làm lại trong giới hạn số lần.
+- [ĐÃ CÓ] Viết/chỉnh/sửa/xóa website và blog centre, công khai bản đã xuất bản tại `/c/[slug]`.
+- [MỘT PHẦN] Lịch lớp hiện là `scheduleNote`; chưa phải lịch buổi học/điểm danh đa centre. Báo cáo kết quả/tiến độ học sinh, thông báo centre, quản lý file bài nộp chưa đầy đủ.
+- [CẦN LÀM] Xem gói/usage/quota thật; quản lý học phí nếu sản phẩm triển khai; báo cáo vận hành và AI theo centre. Chỉ admin chính quản lý subscription/chuyển giao; Admin centre khác không tự nâng quyền này.
+
+### Personal Centre
+
+- [ĐÃ CÓ] Một Admin centre chính tự quản trị và tự dạy: tạo khóa/lớp, giao/chấm bài, quản lý website/blog, mời Học sinh. Không mời Admin centre hay Giáo viên thứ hai khi centre còn là Personal.
+- [ĐÃ CÓ] Có thể nâng lên Organization từ cấp platform mà giữ ID và dữ liệu; không tự tạo nhân sự mới hoặc đổi gói khi nâng.
+- [CẦN LÀM] Lịch/điểm danh, học phí và báo cáo phù hợp giáo viên độc lập; quota/entitlement thật. Không biến Personal thành “tài khoản tự học”.
+
+## 4. Giáo viên — dạy trong phạm vi centre/lớp
+
+- [ĐÃ CÓ] Giáo viên Organization có membership ACTIVE; xem lớp được phân công, học sinh ghi danh trong lớp đó, bài tập và bài nộp của lớp đó. Có thể tạo lớp do chính mình phụ trách, giao bài, chấm và phản hồi/giao làm lại cho lớp được phân công.
+- [ĐÃ CÓ, CẦN RÀ SOÁT] Permission hiện cho Giáo viên tạo/quản lý khóa học của toàn centre (`courses.manage`), chưa giới hạn theo khóa hoặc người biên soạn. Cần chốt chính sách: giáo viên được dùng/sửa mọi khóa của centre hay chỉ khóa được giao; kiểm tra lại từng API trước khi mở nhiều tổ chức thật.
+- [MỘT PHẦN] Chỉ có lịch dự kiến dạng ghi chú; chưa có buổi học/điểm danh, nhận xét tiến độ, file đính kèm và thông báo theo lớp trong workspace mới.
+- Giáo viên không quản trị centre, không mời nhân sự, không sửa gói/billing, không xem lớp của giáo viên khác. Global `User.role=teacher` của FunChinese không cấp các quyền này và `/admin` legacy bị giới hạn riêng cho Admin nền tảng.
+
+## 5. Học sinh — học đúng lớp đã ghi danh
+
+- [ĐÃ CÓ] Một User có thể là Học sinh ở một centre và giữ vai trò khác ở centre khác. Xem danh sách lớp đã ghi danh; đọc bài học trong revision khóa gắn lớp; xem bài tập của lớp, nộp nội dung chữ, xem điểm/phản hồi/lần làm lại của chính mình.
+- [MỘT PHẦN] Chưa có tiến độ hoàn thành bài học đa ngôn ngữ theo centre, lịch buổi học/điểm danh thật, media submission đa định dạng, thông báo theo centre và các bài luyện tập legacy được nối vào lớp.
+- [LEGACY] `/home/student` có HSK, flashcard, quiz, luyện đề, Hán tự, XP/streak, lịch và bài tập cũ; dữ liệu đó đang ở phạm vi cá nhân/toàn cục, chưa phải dữ liệu lớp của centre mới. Giữ tự học độc lập, không tự nhập lịch sử cũ vào bất kỳ centre nào.
+- Học sinh không đọc lớp chưa ghi danh, bài nộp/điểm của người khác, cấu hình centre hay dữ liệu centre khác. Membership thôi chưa đủ để mở nội dung lớp.
+
+## 6. Khách public — không cần tài khoản
+
+- [ĐÃ CÓ] Xem landing LinguaCraft, trang giới thiệu và blog của centre đang ACTIVE khi nội dung được xuất bản; robots/sitemap có route riêng. Trang nháp hoặc centre bị đình chỉ/lưu trữ không được công khai.
+- [CẦN LÀM] Danh mục centre/khóa công khai để tìm kiếm, form tư vấn/lead có consent, CTA đăng ký học và luồng chuyển lead thành học sinh sau khi được chấp nhận. Khách xem public không tự động thành User, membership hoặc enrollment.
+- SEO cần title/description/canonical/structured data đúng centre và môi trường thật; không dùng nội dung riêng tư hay demo làm trang index.
+
+## 7. Ma trận quyền ngắn
+
+| Chức năng | Admin nền tảng | Admin centre | Giáo viên | Học sinh | Khách public |
+| --- | --- | --- | --- | --- | --- |
+| Xem/quản lý tất cả centre | Có; hiện ở mức metadata/audit | Không | Không | Không | Không |
+| Xem centre nào bật chức năng, quota, usage | Cần làm trang chi tiết & entitlement | Chỉ centre mình, khi có engine | Chỉ phần ảnh hưởng lớp mình | Chỉ trạng thái ảnh hưởng việc học | Không |
+| Quản lý thành viên trong centre | Không mặc định đóng vai centre; cần luồng hỗ trợ riêng | Có | Không | Không | Không |
+| Tạo/xuất bản khóa và quản lý lớp | Không mặc định | Có | Có theo phạm vi được giao/chính sách khóa | Không | Không |
+| Giao/chấm bài | Không mặc định | Có | Lớp được phân công | Không | Không |
+| Học/nộp bài | Không | Không mặc định | Không mặc định | Lớp đã ghi danh | Không |
+| Website/blog centre | Xem trạng thái/public; không sửa nội dung riêng mặc định | Soạn và xuất bản | Không | Không | Chỉ đọc bản public |
+| Gói/billing SaaS | Quản trị toàn nền tảng | Admin chính xem/quản lý phần centre khi triển khai | Không | Không | Không |
+
+## 8. Thứ tự triển khai đề xuất từ hiện trạng
+
+P0. Tạo trang chi tiết centre cho Admin nền tảng: thông tin, trạng thái lời mời admin chính, số liệu cơ bản, chức năng đã triển khai/chưa triển khai, website public, audit theo tenant. Chỉ đọc tổng hợp; không mở dữ liệu riêng tư. Nghiệm thu: từ `/platform/centres`, mở được từng centre, kiểm tra số liệu đúng tenant và khác centre không lẫn nhau.
+
+P0. Làm catalogue chức năng + entitlement/override + quota/usage thật; nguồn quyết định quyền server dùng chung với bảng “chức năng centre” của Admin nền tảng và thông báo bị chặn trong centre. Nghiệm thu: đổi cấu hình có audit; API cùng bị chặn khi tính năng tắt/vượt hạn, không chỉ ẩn nút UI.
+
+P1. Hoàn thiện lịch/điểm danh, tiến độ học, thông báo, media bài nộp và báo cáo trong tenant; tái dùng component/logic FunChinese khi đã gắn scope centre. Nghiệm thu: Giáo viên chỉ thấy lớp được giao, Học sinh chỉ thấy lớp đã ghi danh, Personal chỉ có một người dạy, legacy tự học vẫn chạy độc lập.
+
+P1. Hoàn thiện website/SEO và lead công khai, sau đó billing/học phí nếu nghiệp vụ được chốt. Nghiệm thu: chỉ nội dung đã xuất bản xuất hiện cho khách và trong sitemap; lead không tự tạo tài khoản; Admin nền tảng thấy tình trạng chức năng ở trang chi tiết centre.
+
+## 9. Những giới hạn hiện tại cần hiển thị trung thực
+
+- `Tenant.plan` và `billingStatus` đang là metadata; chưa có payment, feature entitlement, quota usage hay hóa đơn SaaS. Trạng thái `RESTRICTED/CANCELED` có chặn một số thao tác ghi của centre, nhưng chưa phải chính sách quyền lợi hoàn chỉnh.
+- Platform Admin chưa có `/platform/centres/[id]` và chưa xem được “centre có chức năng gì” theo từng module. Danh sách hiện tối đa 100 centre; audit tối đa 100 mục gần nhất.
+- Đã có course/class/enrollment/assignment mới theo tenant, nhưng nhiều màn hình học tập FunChinese cũ vẫn dùng bảng/route toàn cục và nội dung HSK. Không nối chúng thẳng vào centre cho tới khi mọi đường đọc/ghi, media và worker được kiểm tra tenant scope.
+- UI preview tại `ui_ux/main.html` chỉ mô phỏng nghiệp vụ; không thay thế phân quyền, quota hoặc cách ly dữ liệu ở server.
