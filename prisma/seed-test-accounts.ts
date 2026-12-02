@@ -33,6 +33,7 @@ async function main() {
     { email: "org-admin@linguacraft.local", name: "Admin Trung Tâm Demo", role: "ADMIN" },
     { email: "org-teacher@linguacraft.local", name: "Giáo Viên Trung Tâm Demo", role: "TEACHER" },
   ];
+  let classReady = false;
   await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM tenants WHERE id = ${organization.id} FOR UPDATE`;
     for (const account of accounts) {
@@ -52,8 +53,12 @@ async function main() {
       tx.tenantMembership.findUnique({ where: { tenantId_inviteEmail: { tenantId: organization.id, inviteEmail: student.email } } }),
       tx.tenantCourse.findFirst({ where: { tenantId: organization.id, publishedRevisionId: { not: null } }, orderBy: { createdAt: "asc" } }),
     ]);
-    if (!teacher || !learner || !course?.publishedRevisionId || learner.status !== "ACTIVE") {
-      throw new Error("The local demo needs an active student and a published Organization course before creating the teacher class.");
+    if (!teacher || !learner || learner.status !== "ACTIVE") {
+      throw new Error("The local demo needs an active Organization student before creating the teacher class.");
+    }
+    if (!course?.publishedRevisionId) {
+      console.warn("Test accounts are ready. Publish an Organization course, then rerun this seed to create the teacher class.");
+      return;
     }
     const className = "Lớp demo giáo viên LinguaCraft";
     let demoClass = await tx.tenantClass.findFirst({ where: { tenantId: organization.id, name: className } });
@@ -80,8 +85,11 @@ async function main() {
         status: "ACTIVE", leftAt: null, leaveReason: null,
       } });
     }
+    classReady = true;
   });
-  console.log("Local Organization Admin, Teacher, class and Student enrollment are ready.");
+  console.log(classReady
+    ? "Local Organization Admin, Teacher, class and Student enrollment are ready."
+    : "Local Organization Admin and Teacher test accounts are ready.");
 }
 
 main()

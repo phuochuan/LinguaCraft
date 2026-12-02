@@ -15,7 +15,7 @@ Mật khẩu chung: LinguaCraft@2026
 3. Giáo viên của Organization demo
    Email: org-teacher@linguacraft.local
    Xem: /centres/lingua-ha-noi-demo
-   Sau khi chạy seed:test-accounts, xem lớp “Lớp demo giáo viên LinguaCraft” đã được phân công và có học sinh ghi danh.
+   Nếu Organization đã có khóa xuất bản, chạy seed:test-accounts để tạo lớp “Lớp demo giáo viên LinguaCraft” có học sinh ghi danh.
 
 4. Học sinh của Organization demo (đồng thời là Admin centre chính của Personal demo)
    Email: student@linguacraft.local
