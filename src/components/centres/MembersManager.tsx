@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { TENANT_ROLE_NAMES } from "@/lib/tenant-roles";
 
 type Member = { id: string; inviteEmail: string; role: "OWNER" | "ADMIN" | "TEACHER" | "STUDENT" | "ACCOUNTANT"; status: "INVITED" | "ACTIVE" | "SUSPENDED" | "REMOVED" | "EXPIRED" | "REVOKED"; expiresAt: string | null; userId: string | null; user: { name: string } | null };
-const roleNames: Record<Member["role"], string> = { OWNER: "Owner", ADMIN: "Quản trị", TEACHER: "Giáo viên", STUDENT: "Học viên", ACCOUNTANT: "Kế toán" };
+const roleNames = TENANT_ROLE_NAMES;
 const statusNames: Record<Member["status"], string> = { INVITED: "Chờ nhận lời mời", ACTIVE: "Đang hoạt động", SUSPENDED: "Tạm khóa", REMOVED: "Đã rời centre", EXPIRED: "Hết hạn", REVOKED: "Đã thu hồi" };
 
 export function MembersManager({ slug, centreName, centreType, actorRole }: { slug: string; centreName: string; centreType: "PERSONAL" | "ORGANIZATION"; actorRole: Member["role"] }) {

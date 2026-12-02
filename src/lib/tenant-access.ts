@@ -46,7 +46,6 @@ export async function tenantAccessBySlug(slug: string, permission?: TenantPermis
   // A Personal Centre has one operator: its owner. Learners may join, but
   // legacy or manually inserted staff memberships must never gain access.
   if (membership.tenant.type === "PERSONAL" && !["OWNER", "STUDENT"].includes(membership.role)) return null;
-  if (membership.tenant.type === "PERSONAL" && !["OWNER", "STUDENT"].includes(membership.role)) return null;
   if (permission && !hasTenantPermission(membership.role, permission)) return null;
   if (options?.write && ["RESTRICTED", "CANCELED"].includes(membership.tenant.billingStatus)) return null;
   return { user, membership, tenant: membership.tenant };
