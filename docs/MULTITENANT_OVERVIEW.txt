@@ -2,24 +2,26 @@
 
 > Quyết định sản phẩm ngày 01/12/2026: LinguaCraft là tên và phạm vi sản phẩm. FunChinese chỉ là nguồn code kế thừa; không dùng làm nhãn sản phẩm, centre mặc định hoặc định vị tiếng Trung duy nhất. Các đoạn lịch sử bên dưới đề xuất “Chinese-first” hoặc tên miền FunChinese không còn là quyết định triển khai. Module HSK/Hán tự vẫn tồn tại như năng lực riêng cho tiếng Trung cho đến khi được chuyển đổi an toàn.
 
-## Quyết định nghiệp vụ: bốn khu vực và quyền truy cập (01/12/2026)
+## Quyết định nghiệp vụ: bốn khu vực và quyền truy cập (cập nhật 02/12/2026)
 
 **Bốn khu vực dưới đây là ranh giới sản phẩm, không phải bốn giá trị của một cột `User.role`.** Một người chỉ có một `User` để đăng nhập, nhưng có thể mang vai trò khác nhau ở từng centre qua `TenantMembership`. Quyền platform, quyền trong centre, quyền học một lớp và quyền xem nội dung công khai phải được xét riêng.
+
+**Vai trò được chủ sản phẩm chốt:** Admin nền tảng, Admin centre, Giáo viên, Học sinh. Không có vai trò Kế toán. Personal Centre do một Admin centre tự quản trị và tự dạy. `OWNER` còn tồn tại trong schema để đánh dấu Admin centre chính và giữ an toàn chuyển giao; đây không phải vai trò thứ năm trong sản phẩm. Migration `20261202120000_remove_accountant_role` xóa enum `ACCOUNTANT` sau khi xác nhận database không còn membership mang giá trị này; migration dừng an toàn nếu vẫn còn.
 
 | Khu vực | Người dùng | Quyền chính | Điều kiện truy cập |
 | --- | --- | --- | --- |
 | **Platform Admin** | Chủ nền tảng LinguaCraft (bạn) | Quản lý tập trung Organization và Personal Centre, chủ centre, trạng thái, gói/hạn mức, audit và cấu hình cấp nền tảng | Identity được cấp quyền platform riêng; `teacher` của hệ cũ hay `OWNER` của centre không tự mở cổng này |
-| **Organization** | Owner tổ chức; Admin, Teacher, Student, Accountant theo nhu cầu | Owner quyết định cấu hình/gói; Admin vận hành; Teacher dạy lớp được phân công; Student học lớp được ghi danh; Accountant xử lý tài chính được cấp quyền | Membership `ACTIVE` thuộc đúng Organization, permission, phạm vi lớp/tài nguyên và trạng thái hợp đồng hợp lệ |
-| **Personal Centre** | Một Owner là chính giáo viên độc lập; học viên của người này | Owner tự quản trị **và** tự giảng dạy; học viên được mời/ghi danh để học | Chỉ Owner có quyền nhân sự, quản trị, giảng dạy; không thêm Admin, Teacher hay Accountant thứ hai khi vẫn là Personal. Student membership/enrollment vẫn được phép |
+| **Organization** | Admin centre; Giáo viên; Học sinh | Admin centre cấu hình và vận hành; Giáo viên dạy lớp được phân công; Học sinh học lớp được ghi danh | Membership `ACTIVE` thuộc đúng Organization, permission, phạm vi lớp/tài nguyên và trạng thái hợp đồng hợp lệ |
+| **Personal Centre** | Một Admin centre đồng thời là giáo viên độc lập; học sinh của người này | Admin centre tự quản trị **và** tự giảng dạy; học sinh được mời/ghi danh để học | Chỉ một Admin centre có quyền quản trị và giảng dạy; không thêm nhân sự quản trị hay giáo viên thứ hai khi vẫn là Personal. Student membership/enrollment vẫn được phép |
 | **Public pages** | Khách chưa đăng nhập, máy tìm kiếm; người đã đăng nhập cũng có thể xem | Đọc landing page, website centre, blog và nội dung giới thiệu đã xuất bản | Không có tenant membership/role; chỉ nội dung được chủ thể có quyền xuất bản và centre đang hoạt động mới công khai |
 
-- `Platform Admin` là quyền cấp nền tảng; `Organization` và `Personal` là **loại centre**; `Public` là nhóm truy cập công khai. Bên trong Organization mới có các role `OWNER`, `ADMIN`, `TEACHER`, `STUDENT`, `ACCOUNTANT`. Chủ Personal dùng `OWNER` với cả quyền quản trị và dạy học, không cần hai membership cho cùng người.
+- `Platform Admin` là quyền cấp nền tảng; `Organization` và `Personal` là **loại centre**; `Public` là nhóm truy cập công khai. Bên trong centre có Admin centre, Giáo viên, Học sinh. Bản ghi `OWNER` và `ADMIN` hiện tại đều được hiển thị là Admin centre; chỉ `OWNER` là admin chính có thể chuyển giao centre.
 - `Student` trong Personal là học viên, không phải người vận hành centre. Membership chỉ xác nhận thuộc centre; `Enrollment` của đúng lớp mới cấp quyền xem học liệu riêng, bài tập và kết quả lớp đó. Người có membership ở A không nhận quyền ở B.
 - Public page được tách khỏi portal và chỉ đọc dữ liệu đã xuất bản. Khách để lại thông tin tư vấn trong tương lai cần consent và luồng lead riêng; không tự động trở thành `User`, Student membership hoặc enrollment.
 - Nếu một Platform Admin cũng sở hữu/giảng dạy ở một centre, hai quyền vẫn được kiểm tra độc lập. Global `User.role = teacher/student` là cơ chế kế thừa cho `/admin` và `/home/student`, không phải nguồn phân quyền mới cho `/platform` hay `/centres`.
 - Nâng Personal thành Organization giữ nguyên tenant ID, lớp, membership và lịch sử; sau khi đổi loại mới được mời thêm nhân sự. Không tự động mở thêm vai trò hoặc đổi gói/hạn mức. Chính sách chuyển Owner Personal cần bảo toàn một người vừa quản trị vừa dạy và xử lý lớp đang mở trước khi chuyển.
 
-**Ma trận mặc định trong centre** (còn phải kiểm entitlement, quota và quyền trên tài nguyên cụ thể): Owner quản lý centre, thành viên, khóa, lớp và website; Admin Organization quản lý thành viên, khóa, lớp, website theo ủy quyền; Teacher Organization quản lý học liệu và lớp được giao; Student chỉ học/nộp trong lớp đã ghi danh; Accountant Organization chỉ quản lý tài chính/báo cáo được phép. Không suy quyền từ tên đường dẫn, role toàn cục hay việc biết mã lớp. Custom role chỉ là hướng phát triển sau MVP.
+**Ma trận mặc định trong centre** (còn phải kiểm entitlement, quota và quyền trên tài nguyên cụ thể): Admin centre quản lý centre, thành viên, khóa, lớp và website; Giáo viên Organization quản lý học liệu và lớp được giao; Học sinh chỉ học/nộp trong lớp đã ghi danh. Tác vụ tài chính nếu được triển khai thuộc Admin centre. Không suy quyền từ tên đường dẫn, role toàn cục hay việc biết mã lớp.
 
 ## Trạng thái triển khai hiện tại
 
@@ -580,20 +582,20 @@ tenant:{tenantId}:class:{classId}
 
 Mình đề xuất sử dụng Permission-based RBAC thay vì hard-code toàn bộ quyền theo enum role.
 
-| Permission          | Owner | Admin | Teacher | Accountant | Student |
-| ------------------- | ----- | ----- | ------- | ---------- | ------- |
-| tenant.manage       | ✓     | —     | —       | —          | —       |
-| members.manage      | ✓     | ✓     | —       | —          | —       |
-| courses.create      | ✓     | ✓     | ✓       | —          | —       |
-| classrooms.manage   | ✓     | ✓     | ✓       | —          | —       |
-| assignments.create  | ✓     | ✓     | ✓       | —          | —       |
-| assignments.submit  | —     | —     | —       | —          | ✓       |
-| exams.manage        | ✓     | ✓     | ✓       | —          | —       |
-| tuition.manage      | ✓     | ✓     | —       | ✓          | —       |
-| reports.financial   | ✓     | ✓     | —       | ✓          | —       |
-| subscription.manage | ✓     | —     | —       | —          | —       |
+| Permission          | Admin centre chính | Admin centre | Giáo viên | Học sinh |
+| ------------------- | ----------------- | ------------ | --------- | -------- |
+| tenant.manage       | ✓                 | —            | —         | —        |
+| members.manage      | ✓                 | ✓            | —         | —        |
+| courses.create      | ✓                 | ✓            | ✓         | —        |
+| classrooms.manage   | ✓                 | ✓            | ✓         | —        |
+| assignments.create  | ✓                 | ✓            | ✓         | —        |
+| assignments.submit  | —                 | —            | —         | ✓        |
+| exams.manage        | ✓                 | ✓            | ✓         | —        |
+| tuition.manage      | ✓                 | ✓            | —         | —        |
+| reports.financial   | ✓                 | ✓            | —         | —        |
+| subscription.manage | ✓                 | —            | —         | —        |
 
-Đây là các role mặc định. Với Organization, quản trị viên có thể tạo custom role như Academic Manager, Consultant, Teaching Assistant hoặc Branch Manager.
+Đây là phạm vi quyền của ba vai trò trong centre. Admin nền tảng được kiểm tra riêng.
 
 Ngoài role, cần kiểm tra phạm vi tài nguyên. Chẳng hạn, giáo viên có quyền `assignments.create` nhưng chỉ được giao bài cho những lớp mà mình phụ trách.
 
@@ -1033,7 +1035,7 @@ Không thay những phát hiện này bằng việc thêm menu workspace ở fro
 | --- | --- | --- | --- |
 | Giáo viên độc lập | Owner kiêm Teacher | Giáo viên và học viên | Tạo lớp, nhận bài, trả bài nhanh; giảm tổng hợp thủ công |
 | Trung tâm nhỏ | Owner hoặc quản lý học vụ | Admin, Teacher, Student | Phân công rõ lớp, theo dõi tiến độ và bài chờ chấm |
-| Trung tâm nhiều cơ sở | Ban điều hành | Học vụ, nhân sự, kế toán | Quyền theo chi nhánh, báo cáo và vận hành nhiều đội ngũ |
+| Trung tâm nhiều cơ sở | Ban điều hành | Học vụ, nhân sự | Quyền theo chi nhánh, báo cáo và vận hành nhiều đội ngũ |
 | Người tự học | User tự quyết định | Student độc lập | Tiếp tục học HSK/flashcard và giữ lịch sử cá nhân |
 
 Đề xuất thứ tự tiếp cận: giáo viên độc lập → trung tâm nhỏ → nhiều chi nhánh. Đây là giả thuyết giảm phạm vi, chưa là kết luận thị trường. Nếu khách hàng đầu tiên thực tế là trung tâm, đưa nhiều teacher và phân công lớp vào MVP; chưa cần đưa payroll/ERP đầy đủ vào cùng đợt.
@@ -1140,7 +1142,7 @@ Tạo hoặc tiêu thụ tài nguyên còn phải qua quota/capacity.
 | Owner quản lý workspace | Tenant sở hữu | Không được truy cập nội dung riêng tenant khác |
 | Admin vận hành | Tenant, ngoại trừ quyền owner/billing được tách | Không tự chuyển ownership hoặc mở hỗ trợ truy cập dữ liệu nhạy cảm |
 | Teacher tạo/giao/chấm | Lớp được phân công và học liệu được phép | Teacher cùng tenant không mặc nhiên xem mọi lớp |
-| Accountant xem học phí | Sổ học phí và học viên cần đối soát | Không cần bài làm, đáp án hoặc bản ghi âm |
+| Admin centre xem học phí | Sổ học phí và học viên cần đối soát | Không cần bài làm, đáp án hoặc bản ghi âm |
 | Student học/nộp/xem điểm | Enrollment và kết quả bản thân | Không đọc bài/điểm riêng người khác |
 
 Nếu cần support truy cập dữ liệu tenant: tạo grant có phạm vi, thời hạn, người cấp, lý do và audit; có thể thu hồi. Không dùng nút impersonate không để lại dấu vết.
@@ -1481,8 +1483,8 @@ Mỗi rule production cần test đúng lớp thực thi: UI cho khả năng hi�
 | Personal vs tự học | Personal là workspace giáo viên; tự học là scope riêng | Nguyên tắc đã có trong yêu cầu |
 | Owner | Một primary owner MVP, chuyển giao có kiểm soát | Đề xuất |
 | Bốn khu vực | Platform Admin, Organization, Personal Centre, Public pages là bốn ranh giới sản phẩm, không phải bốn role của User | Chủ sản phẩm chốt 01/12/2026; xem phần quyết định đầu tài liệu |
-| Personal staffing | Một Owner duy nhất tự quản trị và dạy; có Student membership/enrollment; không có thêm Admin/Teacher/Accountant khi còn là Personal | Chủ sản phẩm chốt 01/12/2026 |
-| Role trong Organization | OWNER/ADMIN/TEACHER/STUDENT/ACCOUNTANT theo membership; quyền platform tách riêng | Mặc định MVP; custom role sau |
+| Personal staffing | Một Admin centre duy nhất tự quản trị và dạy; có Student membership/enrollment; không thêm nhân sự khác khi còn là Personal | Chủ sản phẩm chốt 02/12/2026 |
+| Role sản phẩm | Admin nền tảng, Admin centre, Giáo viên, Học sinh; không có Kế toán | Chủ sản phẩm chốt 02/12/2026 |
 | Multi-role | Mô hình có thể hỗ trợ; UI tránh xung đột học/chấm cùng lớp | Cần định nghĩa policy khi triển khai |
 | Quota | Learner/teacher duy nhất, active classes, storage, AI usage | Đề xuất; cần chốt pending seat/carry-over |
 | Giá/gói | Catalogue versioned; số hiện tại là demo | Chưa xác thực giá hoặc biên lợi nhuận |

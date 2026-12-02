@@ -7,7 +7,7 @@ import { tenantAccessBySlug } from "@/lib/tenant-access";
 const noStore = { "Cache-Control": "private, no-store" };
 const inviteSchema = z.object({
   email: z.email().trim().toLowerCase().max(254),
-  role: z.enum(["ADMIN", "TEACHER", "STUDENT", "ACCOUNTANT"]),
+  role: z.enum(["ADMIN", "TEACHER", "STUDENT"]),
 });
 type Context = { params: Promise<{ slug: string }> };
 const inviteExpiry = () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);

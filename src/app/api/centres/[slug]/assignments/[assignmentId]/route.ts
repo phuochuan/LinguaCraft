@@ -7,7 +7,7 @@ type Context = { params: Promise<{ slug: string; assignmentId: string }> };
 export async function GET(_request: Request, { params }: Context) {
   const { slug, assignmentId } = await params;
   const scope = await tenantAccessBySlug(slug);
-  if (!scope || scope.membership.role === "ACCOUNTANT") return NextResponse.json({ error: "Không có quyền xem bài tập" }, { status: 403 });
+  if (!scope) return NextResponse.json({ error: "Không có quyền xem bài tập" }, { status: 403 });
   const assignment = await prisma.tenantAssignment.findFirst({
     where: { id: assignmentId, tenantId: scope.tenant.id },
     select: { id: true, tenantId: true, classId: true, title: true, instructions: true, dueAt: true, allowLate: true, maxAttempts: true, publishedAt: true, courseRevisionId: true, class: { select: { name: true, status: true, teacherMembershipId: true } } },

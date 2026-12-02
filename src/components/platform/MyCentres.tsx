@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { teachingLanguageNames } from "@/lib/teaching-languages";
+import { TENANT_ROLE_NAMES } from "@/lib/tenant-roles";
 
-type Membership = { id: string; status: "ACTIVE" | "INVITED"; role: "OWNER" | "ADMIN" | "TEACHER" | "STUDENT" | "ACCOUNTANT"; expiresAt: string | null; tenant: { id: string; name: string; slug: string; type: "PERSONAL" | "ORGANIZATION"; plan: string; status: string; billingStatus: string; teachingLanguages: string[] } };
-const roleNames: Record<Membership["role"], string> = { OWNER: "Owner", ADMIN: "Quản trị", TEACHER: "Giáo viên", STUDENT: "Học viên", ACCOUNTANT: "Kế toán" };
+type Membership = { id: string; status: "ACTIVE" | "INVITED"; role: "OWNER" | "ADMIN" | "TEACHER" | "STUDENT"; expiresAt: string | null; tenant: { id: string; name: string; slug: string; type: "PERSONAL" | "ORGANIZATION"; plan: string; status: string; billingStatus: string; teachingLanguages: string[] } };
+const roleNames = TENANT_ROLE_NAMES;
 
 export function MyCentres({ name }: { name: string }) {
   const [memberships, setMemberships] = useState<Membership[]>([]);

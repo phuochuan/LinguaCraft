@@ -342,14 +342,13 @@
   const plan = () => plans[tenant().plan];
   const roleName = (role) =>
     ({
-      owner: "Chủ workspace",
-      admin: "Quản trị viên",
+      owner: "Admin centre chính",
+      admin: "Admin centre",
       teacher: "Giáo viên",
-      student: "Học viên",
-      accountant: "Kế toán",
+      student: "Học sinh",
     })[role] || role;
   const roleOptions = (includeOwner = false) =>
-    `${includeOwner ? '<option value="owner">Chủ workspace</option>' : ""}<option value="student">Học viên</option>${tenant().type === "organization" ? '<option value="teacher">Giáo viên</option><option value="admin">Quản trị viên</option><option value="accountant">Kế toán</option>' : ""}`;
+    `${includeOwner ? '<option value="owner">Admin centre chính</option>' : ""}<option value="student">Học sinh</option>${tenant().type === "organization" ? '<option value="teacher">Giáo viên</option><option value="admin">Admin centre</option>' : ""}`;
   const count = (role) =>
     tenant().members.filter((m) => m.role === role).length;
   function persist() {
@@ -617,12 +616,12 @@
   function members() {
     const t = tenant();
     const permissions = [
-      ["Quản lý workspace", "✓", "—", "—", "—", "—"],
-      ["Quản lý thành viên", "✓", "✓", "—", "—", "—"],
-      ["Tạo khóa học, bài tập", "✓", "✓", "✓", "—", "—"],
-      ["Nộp bài tập", "—", "—", "—", "—", "✓"],
-      ["Quản lý học phí", "✓", "✓", "—", "✓", "—"],
-      ["Quản lý subscription", "✓", "—", "—", "—", "—"],
+      ["Quản lý workspace", "✓", "—", "—", "—"],
+      ["Quản lý thành viên", "✓", "✓", "—", "—"],
+      ["Tạo khóa học, bài tập", "✓", "✓", "✓", "—"],
+      ["Nộp bài tập", "—", "—", "—", "✓"],
+      ["Quản lý học phí", "✓", "✓", "—", "—"],
+      ["Quản lý subscription", "✓", "—", "—", "—"],
     ];
     const rows = t.members.filter(
       (m) =>
@@ -637,17 +636,16 @@
       ) +
       `<div class="tabs" aria-label="Nội dung thành viên"><button class="${memberTab === "people" ? "active" : ""}" data-action="member-tab" data-tab="people" aria-pressed="${memberTab === "people"}">Danh sách thành viên</button><button class="${memberTab === "roles" ? "active" : ""}" data-action="member-tab" data-tab="roles" aria-pressed="${memberTab === "roles"}">Ma trận quyền</button></div>` +
       (memberTab === "roles"
-        ? `<div class="notice">Đây là ma trận thiết kế. Backend hiện tại vẫn dùng role teacher/student toàn cục. Giáo viên còn cần được giới hạn theo lớp phụ trách.</div><section class="panel">${tableWrap(`<table class="role-table"><thead><tr><th>Quyền</th><th>Owner</th><th>Admin</th><th>Teacher</th><th>Accountant</th><th>Student</th></tr></thead><tbody>${permissions.map((row) => `<tr>${row.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`)}</section>`
+        ? `<div class="notice">Ma trận quyền trong centre; Admin nền tảng được kiểm tra riêng. Backend cũ vẫn dùng role teacher/student toàn cục.</div><section class="panel">${tableWrap(`<table class="role-table"><thead><tr><th>Quyền</th><th>Admin centre chính</th><th>Admin centre</th><th>Giáo viên</th><th>Học sinh</th></tr></thead><tbody>${permissions.map((row) => `<tr>${row.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`)}</section>`
         : (t.type === "personal"
             ? `<div class="notice">Personal là workspace kinh doanh của một giáo viên. Để mời thêm giáo viên hoặc nhân viên, hãy chuyển sang Organization trong Gói dịch vụ.</div>`
             : "") +
           toolbar("Tìm tên hoặc email…", [
             ["all", "Tất cả vai trò"],
-            ["student", "Học viên"],
+            ["student", "Học sinh"],
             ["teacher", "Giáo viên"],
-            ["owner", "Chủ workspace"],
-            ["admin", "Quản trị viên"],
-            ["accountant", "Kế toán"],
+            ["owner", "Admin centre chính"],
+            ["admin", "Admin centre"],
           ]) +
           `<section class="panel">${
             rows.length

@@ -15,7 +15,7 @@ const createSchema = z.object({
 export async function GET(_request: Request, { params }: Context) {
   const { slug } = await params;
   const scope = await tenantAccessBySlug(slug);
-  if (!scope || scope.membership.role === "ACCOUNTANT") return NextResponse.json({ error: "Không có quyền xem bài tập" }, { status: 403 });
+  if (!scope) return NextResponse.json({ error: "Không có quyền xem bài tập" }, { status: 403 });
   const role = scope.membership.role;
   const where: Prisma.TenantAssignmentWhereInput = { tenantId: scope.tenant.id };
   if (role === "TEACHER") where.class = { teacherMembershipId: scope.membership.id };

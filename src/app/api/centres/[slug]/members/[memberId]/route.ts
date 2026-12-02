@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { tenantAccessBySlug } from "@/lib/tenant-access";
 
 const schema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("change_role"), role: z.enum(["ADMIN", "TEACHER", "STUDENT", "ACCOUNTANT"]) }),
+  z.object({ action: z.literal("change_role"), role: z.enum(["ADMIN", "TEACHER", "STUDENT"]) }),
   z.object({ action: z.enum(["suspend", "activate", "remove", "revoke", "resend", "transfer_owner"]) }),
 ]);
 type Context = { params: Promise<{ slug: string; memberId: string }> };

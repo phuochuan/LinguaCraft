@@ -15,7 +15,7 @@ const headers = { "Cache-Control": "private, no-store" };
 export async function GET(_request: Request, { params }: Context) {
   const { slug, classId } = await params;
   const scope = await tenantAccessBySlug(slug);
-  if (!scope || scope.membership.role === "ACCOUNTANT") return NextResponse.json({ error: "Không có quyền xem lớp" }, { status: 403 });
+  if (!scope) return NextResponse.json({ error: "Không có quyền xem lớp" }, { status: 403 });
   const cls = await prisma.tenantClass.findFirst({ where: { id: classId, tenantId: scope.tenant.id }, select: { id: true, name: true, description: true, scheduleNote: true, status: true, closedAt: true, courseId: true, courseRevisionId: true, teacherMembershipId: true, course: { select: { title: true, languageCode: true } }, teacher: { select: { inviteEmail: true, user: { select: { name: true } } } }, enrollments: { where: { status: "ACTIVE" }, select: { studentMembershipId: true } } } });
   if (!cls) return NextResponse.json({ error: "Không tìm thấy lớp" }, { status: 404 });
   const manager = ["OWNER", "ADMIN"].includes(scope.membership.role);

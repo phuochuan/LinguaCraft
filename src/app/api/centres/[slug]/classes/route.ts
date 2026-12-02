@@ -12,7 +12,6 @@ export async function GET(_request: Request, { params }: Context) {
   const { slug } = await params;
   const scope = await tenantAccessBySlug(slug);
   if (!scope) return NextResponse.json({ error: "Không có quyền truy cập centre" }, { status: 403 });
-  if (scope.membership.role === "ACCOUNTANT") return NextResponse.json({ error: "Vai trò không có quyền xem lớp" }, { status: 403 });
   const where: Prisma.TenantClassWhereInput = { tenantId: scope.tenant.id };
   if (scope.membership.role === "TEACHER") where.teacherMembershipId = scope.membership.id;
   if (scope.membership.role === "STUDENT") where.enrollments = { some: { studentMembershipId: scope.membership.id, status: "ACTIVE" } };

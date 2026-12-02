@@ -32,11 +32,10 @@ window.createLinguaBusiness = function (ctx) {
       : "—";
   const money = (value) => `${Number(value).toLocaleString("vi-VN")}đ`;
   const roleNames = {
-    owner: "Chủ workspace",
-    admin: "Quản trị viên",
+    owner: "Admin centre chính",
+    admin: "Admin centre",
     teacher: "Giáo viên",
-    accountant: "Kế toán",
-    student: "Học viên",
+    student: "Học sinh",
   };
   const labels = {
     active: "Đang hoạt động",
@@ -112,9 +111,7 @@ window.createLinguaBusiness = function (ctx) {
     tenant().classes.filter((c) => c.status === "active").length;
   const teachingSeats = () => count("owner") + count("teacher");
   const allowedPages = () =>
-    role() === "accountant"
-      ? ["tuition", "audit"]
-      : role() === "teacher"
+    role() === "teacher"
         ? [
             "overview",
             "classes",
@@ -124,7 +121,7 @@ window.createLinguaBusiness = function (ctx) {
             "ai",
             "audit",
           ]
-        : role() === "student"
+        : role() === "student" || !["owner", "admin"].includes(role())
           ? []
           : [
               "overview",
@@ -497,21 +494,20 @@ window.createLinguaBusiness = function (ctx) {
       ) +
       (memberTab === "roles"
         ? notice(
-            "Teacher chỉ dạy/chấm trong lớp được phân công. Owner quản lý gói; Accountant quản lý học phí. Bản mẫu mô phỏng quyền trong trình duyệt.",
+            "Giáo viên chỉ dạy/chấm trong lớp được phân công. Admin centre quản lý học phí; Admin centre chính quản lý gói. Bản mẫu mô phỏng quyền trong trình duyệt.",
           ) +
           tableWrap(
-            `<table><thead><tr><th>Hành động</th><th>Owner / Admin</th><th>Teacher</th><th>Accountant</th><th>Student</th></tr></thead><tbody>${[
-              ["Thành viên, phân công", "Có", "Không", "Không", "Không"],
+            `<table><thead><tr><th>Hành động</th><th>Admin centre</th><th>Giáo viên</th><th>Học sinh</th></tr></thead><tbody>${[
+              ["Thành viên, phân công", "Có", "Không", "Không"],
               [
                 "Dạy, giao và chấm bài",
                 "Trong workspace",
                 "Lớp được giao",
                 "Không",
-                "Không",
               ],
-              ["Học / nộp bài", "Không", "Không", "Không", "Đã ghi danh"],
-              ["Học phí", "Có", "Không", "Có", "Khoản của mình"],
-              ["Đổi gói SaaS", "Chỉ Owner", "Không", "Không", "Không"],
+              ["Học / nộp bài", "Không", "Không", "Đã ghi danh"],
+              ["Học phí", "Có", "Không", "Khoản của mình"],
+              ["Đổi gói SaaS", "Admin centre chính", "Không", "Không"],
             ]
               .map(
                 (row) => `<tr>${row.map((v) => `<td>${v}</td>`).join("")}</tr>`,
@@ -1572,7 +1568,7 @@ window.createLinguaBusiness = function (ctx) {
       return true;
     }
     if (["b-new-invoice", "b-invoice", "b-credit"].includes(action)) {
-      if (!requireRole(managers() || role() === "accountant")) return true;
+      if (!requireRole(managers())) return true;
       if (action === "b-invoice") {
         invoiceDialog(key);
         return true;
@@ -1833,7 +1829,6 @@ window.createLinguaBusiness = function (ctx) {
       search = "";
       ctx.persist();
       if (role() === "student") ctx.goPortal("student");
-      else if (role() === "accountant") ctx.goPage("tuition");
       else ctx.goPage("overview");
       return true;
     }
@@ -1965,7 +1960,7 @@ window.createLinguaBusiness = function (ctx) {
       if (!hasText(data.name) || !hasText(data.email))
         return error("Nhập tên và email hợp lệ.");
       if (
-        !["student", "teacher", "admin", "accountant"].includes(data.role) ||
+        !["student", "teacher", "admin"].includes(data.role) ||
         (t.type === "personal" && data.role !== "student")
       )
         return error(
@@ -2230,7 +2225,7 @@ window.createLinguaBusiness = function (ctx) {
       return true;
     }
     if (["b-invoice-form", "b-payment-form", "b-credit-form"].includes(el.id)) {
-      if (!(managers() || role() === "accountant"))
+      if (!managers())
         return error("Bạn không có quyền quản lý học phí.");
       const amount = Number(data.amount);
       if (!Number.isSafeInteger(amount) || amount <= 0)

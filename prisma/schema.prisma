@@ -223,7 +223,6 @@ enum TenantMemberRole {
   ADMIN
   TEACHER
   STUDENT
-  ACCOUNTANT
 }
 
 enum TenantMemberStatus {

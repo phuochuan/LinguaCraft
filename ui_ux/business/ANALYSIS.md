@@ -53,16 +53,14 @@ Tài liệu assignments mô tả request chấm theo totalScore 0–100; endpoin
 
 Quyền hiệu lực = danh tính hợp lệ + workspace hoạt động theo chính sách + membership hợp lệ + permission + phạm vi tài nguyên + entitlement. Thao tác tạo/tốn tài nguyên còn phải qua quota. Không gộp tất cả thành điều kiện `role === teacher`.
 
-| Vai trò đề xuất | Được làm | Giới hạn quan trọng |
+| Vai trò đã chốt | Được làm | Giới hạn quan trọng |
 | --- | --- | --- |
-| Platform operator | Tenant, gói, vận hành nền tảng | Không mặc định đọc bài nộp/điểm riêng. Hỗ trợ có cấp quyền riêng và audit |
-| Owner | Cấu hình, subscription, thành viên, vận hành | Không đọc dữ liệu tenant khác; chuyển ownership cần xác thực và lưu lịch sử |
-| Admin | Vận hành workspace, phân công giáo viên | Không tự chuyển ownership hoặc thay billing owner |
-| Teacher | Dạy, giao/chấm bài, xem tiến độ lớp phụ trách | Không mặc định quản lý tất cả lớp, nhân sự hay tài chính |
-| Accountant | Học phí và báo cáo tài chính được cấp | Không cần đọc bài nộp, audio hay đáp án học viên |
-| Student | Nội dung được ghi danh và kết quả bản thân | Không đọc điểm/bài riêng của học viên khác |
+| Admin nền tảng | Tenant, gói, vận hành nền tảng | Không mặc định đọc bài nộp/điểm riêng |
+| Admin centre | Cấu hình, thành viên, vận hành và học phí nếu có | Chỉ admin chính (`OWNER` trong schema hiện tại) chuyển giao centre và quản lý subscription |
+| Giáo viên | Dạy, giao/chấm bài, xem tiến độ lớp phụ trách | Không mặc định quản lý tất cả lớp, nhân sự hay tài chính |
+| Học sinh | Nội dung được ghi danh và kết quả bản thân | Không đọc điểm/bài riêng của học sinh khác |
 
-Personal mặc định một owner kiêm giáo viên. Mời giáo viên thứ hai phải chuyển sang Organization; đổi loại workspace không tự đổi gói. Ngược lại, mua gói cao hơn không tự thay đổi loại workspace.
+Personal mặc định một Admin centre kiêm giáo viên. Mời giáo viên thứ hai phải chuyển sang Organization; đổi loại workspace không tự đổi gói. Ngược lại, mua gói cao hơn không tự thay đổi loại workspace.
 
 **Cần quyết định:** MVP cho một người nhiều role trong cùng workspace hay một role chính? Đề xuất thiết kế dữ liệu hỗ trợ nhiều role, UI MVP chỉ dùng các role mặc định. Nếu role vừa cho phép vừa hạn chế, cần chính sách rõ; không tự suy ra “role cao nhất thắng”.
 
@@ -121,7 +119,7 @@ Giá trong overview và UI hiện tại chỉ là minh họa, chưa có bằng c
 | Hạn mức | Định nghĩa đề xuất cho MVP | Ngoại lệ cần xử lý |
 | --- | --- | --- |
 | Học viên | Số User khác nhau có membership student active trong tenant | Một user học 3 lớp tính 1; lời mời đang chờ có giữ chỗ hay không cần quyết định |
-| Giáo viên | Owner kiêm dạy + teacher active; đếm user duy nhất | Role admin/accountant không mặc nhiên tiêu suất giáo viên |
+| Giáo viên | Admin centre của Personal kiêm dạy + teacher active; đếm user duy nhất | Admin centre khác không mặc nhiên tiêu suất giáo viên |
 | Lớp | Lớp đang mở | Lớp đóng không mất lịch sử; cần giới hạn lưu trữ riêng nếu cần |
 | Storage | Dữ liệu tenant sở hữu, gồm upload đang giữ chỗ | File dùng chung không tính lặp; xóa phải phản ánh sau khi tác vụ hoàn tất |
 | AI | Đơn vị tiêu thụ có thể giải thích, theo kỳ | Reserve trước job; hoàn quota khi thất bại theo chính sách; retry không tính hai lần |

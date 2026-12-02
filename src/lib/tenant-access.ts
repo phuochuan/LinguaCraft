@@ -14,7 +14,6 @@ const ROLE_PERMISSIONS: Record<TenantMemberRole, readonly TenantPermission[]> = 
   OWNER: ["tenant.manage", "members.manage", "courses.manage", "classes.manage", "assignments.manage", "website.manage", "tuition.manage", "reports.financial", "subscription.manage"],
   ADMIN: ["members.manage", "courses.manage", "classes.manage", "assignments.manage", "website.manage", "tuition.manage", "reports.financial"],
   TEACHER: ["courses.manage", "classes.manage", "assignments.manage"],
-  ACCOUNTANT: ["tuition.manage", "reports.financial"],
   STUDENT: ["assignments.submit"],
 };
 
